@@ -1,0 +1,76 @@
+{% extends "core/base_app.html" %}
+{% load static %}
+{% block title %}费用总览 - 媒体发布{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'core/css/media_publish.css' %}">
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        {% include 'core/partials/media_publish_subnav.html' with page_title='费用总览' %}
+    </div>
+    <a href="{% url 'media_publish_list' %}" class="btn btn-outline-primary btn-sm">发布列表</a>
+</div>
+
+<div class="mp-stat-grid">
+    <div class="mp-stat-card">
+        <div class="mp-stat-label">历史全部客户总花费</div>
+        <div class="mp-stat-value">¥ {{ all_total|floatformat:2 }}</div>
+        <div class="mp-stat-sub">截至目前的累计投放费用</div>
+    </div>
+    <div class="mp-stat-card">
+        <div class="mp-stat-label">所选月份总花费</div>
+        <div class="mp-stat-value">¥ {{ month_total|floatformat:2 }}</div>
+        <div class="mp-stat-sub">共 {{ month_count }} 条发布记录</div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+        <h5 class="mb-0 fs-6 fw-semibold">每月客户花费</h5>
+        <form method="get" class="d-flex align-items-center gap-2">
+            <label for="mpMonthSelect" class="small text-muted mb-0">选择月份</label>
+            <select id="mpMonthSelect" name="month" class="form-select form-select-sm" style="min-width:9rem;" onchange="this.form.submit()">
+                {% for opt in month_options %}
+                <option value="{{ opt.value }}" {% if opt.value == month_value %}selected{% endif %}>{{ opt.label }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>客户名称</th>
+                        <th class="text-end">发布次数</th>
+                        <th class="text-end">当月花费</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in client_rows %}
+                    <tr>
+                        <td>{{ row.client__name }}</td>
+                        <td class="text-end">{{ row.cnt }}</td>
+                        <td class="text-end">¥ {{ row.total|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="3" class="text-center text-muted py-4">该月份暂无发布记录</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if client_rows %}
+                <tfoot class="table-light">
+                    <tr>
+                        <th>合计</th>
+                        <th class="text-end">{{ month_count }}</th>
+                        <th class="text-end">¥ {{ month_total|floatformat:2 }}</th>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

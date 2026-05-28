@@ -1,0 +1,293 @@
+{% extends "core/base_app.html" %}
+{% load static %}
+{% block title %}图片绘制 - Admin系统{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'core/css/image_draw.css' %}">
+{% endblock %}
+{% block content %}
+<form class="d-none" aria-hidden="true">{% csrf_token %}</form>
+<div id="image-draw-root"
+     data-generate-url="{% url 'image_draw_generate' %}">
+    <h2 class="fs-4 fw-semibold mb-2">图片绘制</h2>
+    <p class="text-muted small mb-4">使用 GPT Image 或 Gemini 生成图片；请求经服务端转发，密钥保存在服务器配置中。生成耗时取决于接口与分辨率。</p>
+    {% include 'core/partials/messages.html' %}
+
+    <div class="image-draw-provider-switch" role="tablist">
+        <button type="button" class="image-draw-provider-btn image-draw-provider-gpt active" id="tab-gpt" data-bs-toggle="pill" data-bs-target="#panel-gpt" role="tab" aria-controls="panel-gpt" aria-selected="true">
+            <span class="image-draw-provider-icon" aria-hidden="true">✦</span>
+            <span class="image-draw-provider-text">
+                <span class="image-draw-provider-title">GPT Image</span>
+                <span class="image-draw-provider-sub">gpt-image-2 · 按分辨率选择 1K / 2K / 4K</span>
+            </span>
+        </button>
+        <button type="button" class="image-draw-provider-btn image-draw-provider-gemini" id="tab-gemini" data-bs-toggle="pill" data-bs-target="#panel-gemini" role="tab" aria-controls="panel-gemini" aria-selected="false">
+            <span class="image-draw-provider-icon" aria-hidden="true">◈</span>
+            <span class="image-draw-provider-text">
+                <span class="image-draw-provider-title">Gemini 画图</span>
+                <span class="image-draw-provider-sub">宽高比与 1K–4K 档位 · 支持参考图</span>
+            </span>
+        </button>
+    </div>
+
+    <div class="tab-content image-draw-panel-card">
+        <div class="tab-pane fade show active" id="panel-gpt" role="tabpanel">
+            <div class="mb-3">
+                <label class="form-label" for="id-gpt-prompt">画面描述</label>
+                <textarea id="id-gpt-prompt" class="form-control" rows="4" placeholder="例如：一个可爱的小水獭在玩耍"></textarea>
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="id-gpt-model">模型</label>
+                    <select id="id-gpt-model" class="form-select">
+                        <option value="gpt-image-2-1k">gpt-image-2-1k（1K）</option>
+                        <option value="gpt-image-2-2k">gpt-image-2-2k（2K）</option>
+                        <option value="gpt-image-2-4k">gpt-image-2-4k（4K）</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="id-gpt-size">尺寸</label>
+                    <select id="id-gpt-size" class="form-select"></select>
+                </div>
+            </div>
+            <div class="image-draw-gen-row">
+                <button type="button" class="btn image-draw-btn-gen image-draw-btn-gen-gpt" id="btn-gpt-generate">
+                    <span class="image-draw-btn-glyph" aria-hidden="true">✦</span>
+                    <span>生成图片</span>
+                </button>
+            </div>
+        </div>
+        <div class="tab-pane fade" id="panel-gemini" role="tabpanel">
+            <div class="mb-3">
+                <label class="form-label" for="id-gemini-prompt">画面描述</label>
+                <textarea id="id-gemini-prompt" class="form-control" rows="4" placeholder="例如：生成一张淘宝风的配图，文字内容是：……"></textarea>
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="id-gemini-model">模型</label>
+                    <select id="id-gemini-model" class="form-select">
+                        <option value="gemini-3-pro-image-preview">gemini-3-pro-image-preview</option>
+                        <option value="gemini-3.1-flash-image-preview">gemini-3.1-flash-image-preview</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="id-gemini-aspect">宽高比</label>
+                    <select id="id-gemini-aspect" class="form-select">
+                        <option value="1:1">1:1</option>
+                        <option value="2:3">2:3</option>
+                        <option value="3:2">3:2</option>
+                        <option value="3:4">3:4</option>
+                        <option value="4:3">4:3</option>
+                        <option value="4:5">4:5</option>
+                        <option value="5:4">5:4</option>
+                        <option value="9:16">9:16</option>
+                        <option value="16:9">16:9</option>
+                        <option value="21:9">21:9</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="id-gemini-resolution">分辨率档位</label>
+                    <select id="id-gemini-resolution" class="form-select">
+                        <option value="1K">1K</option>
+                        <option value="2K">2K</option>
+                        <option value="4K">4K</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="id-gemini-ref">参考图（可选，用于图生图）</label>
+                <input type="file" id="id-gemini-ref" class="form-control" accept="image/png,image/jpeg,image/webp">
+                <div class="form-text">上传 PNG / JPEG / WebP；与文案一并送入 Gemini。</div>
+            </div>
+            <div class="image-draw-gen-row">
+                <button type="button" class="btn image-draw-btn-gen image-draw-btn-gen-gemini" id="btn-gemini-generate">
+                    <span class="image-draw-btn-glyph" aria-hidden="true">◈</span>
+                    <span>生成图片</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4 d-none" id="image-draw-result-wrap">
+        <h3 class="fs-6 fw-semibold mb-2">生成结果</h3>
+        <p class="small text-muted mb-2 d-none" id="image-draw-revised"></p>
+        <div class="border rounded-3 p-3 bg-light text-center">
+            <img alt="生成图" class="img-fluid rounded shadow-sm d-none" id="image-draw-preview" style="max-height: 85vh;">
+        </div>
+        <div class="mt-2">
+            <a href="#" class="btn btn-outline-secondary btn-sm d-none" id="image-draw-download" download="generated.png">下载图片</a>
+        </div>
+    </div>
+
+    <div class="alert alert-danger mt-3 d-none" role="alert" id="image-draw-error"></div>
+    <div class="alert alert-info mt-3 d-none" role="status" id="image-draw-loading">生成中，请稍候…</div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+    var root = document.getElementById('image-draw-root');
+    if (!root) return;
+    var generateUrl = root.getAttribute('data-generate-url');
+    var GPT_SIZES = {
+        'gpt-image-2-1k': ['1024x1024', '1536x1024', '1024x1536'],
+        'gpt-image-2-2k': ['2048x2048', '2048x1152'],
+        'gpt-image-2-4k': ['3840x2160', '2160x3840']
+    };
+
+    function getCsrfToken() {
+        var el = document.querySelector('[name=csrfmiddlewaretoken]');
+        return el ? el.value : '';
+    }
+
+    function syncGptSizes() {
+        var model = document.getElementById('id-gpt-model').value;
+        var sel = document.getElementById('id-gpt-size');
+        var sizes = GPT_SIZES[model] || [];
+        sel.innerHTML = '';
+        sizes.forEach(function (s) {
+            var opt = document.createElement('option');
+            opt.value = s;
+            opt.textContent = s;
+            sel.appendChild(opt);
+        });
+    }
+
+    document.getElementById('id-gpt-model').addEventListener('change', syncGptSizes);
+    syncGptSizes();
+
+    document.querySelectorAll('#image-draw-root .image-draw-provider-btn[data-bs-toggle="pill"]').forEach(function (btn) {
+        btn.addEventListener('shown.bs.tab', function () {
+            document.querySelectorAll('#image-draw-root .image-draw-provider-btn').forEach(function (b) {
+                b.setAttribute('aria-selected', b.classList.contains('active') ? 'true' : 'false');
+            });
+        });
+    });
+
+    var errEl = document.getElementById('image-draw-error');
+    var loadEl = document.getElementById('image-draw-loading');
+    var resultWrap = document.getElementById('image-draw-result-wrap');
+    var preview = document.getElementById('image-draw-preview');
+    var dl = document.getElementById('image-draw-download');
+    var revisedEl = document.getElementById('image-draw-revised');
+
+    function showError(msg) {
+        errEl.textContent = msg || '请求失败';
+        errEl.classList.remove('d-none');
+    }
+    function clearError() {
+        errEl.classList.add('d-none');
+        errEl.textContent = '';
+    }
+    function setLoading(on) {
+        loadEl.classList.toggle('d-none', !on);
+    }
+
+    function showResult(b64, mime, revised) {
+        mime = mime || 'image/png';
+        var url = 'data:' + mime + ';base64,' + b64;
+        preview.src = url;
+        preview.classList.remove('d-none');
+        resultWrap.classList.remove('d-none');
+        dl.href = url;
+        dl.download = mime.indexOf('jpeg') !== -1 ? 'generated.jpg' : 'generated.png';
+        dl.classList.remove('d-none');
+        if (revised) {
+            revisedEl.textContent = '修订提示词：' + revised;
+            revisedEl.classList.remove('d-none');
+        } else {
+            revisedEl.classList.add('d-none');
+            revisedEl.textContent = '';
+        }
+    }
+
+    function postGenerate(body) {
+        clearError();
+        setLoading(true);
+        preview.classList.add('d-none');
+        fetch(generateUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken()
+            },
+            body: JSON.stringify(body)
+        }).then(function (r) {
+            return r.json().then(function (data) {
+                return { ok: r.ok, status: r.status, data: data };
+            });
+        }).then(function (res) {
+            setLoading(false);
+            if (!res.data || !res.data.ok) {
+                showError((res.data && res.data.error) || ('HTTP ' + res.status));
+                return;
+            }
+            showResult(res.data.b64_json, res.data.mime_type, res.data.revised_prompt);
+        }).catch(function () {
+            setLoading(false);
+            showError('网络异常');
+        });
+    }
+
+    document.getElementById('btn-gpt-generate').addEventListener('click', function () {
+        var prompt = document.getElementById('id-gpt-prompt').value.trim();
+        if (!prompt) {
+            showError('请填写画面描述');
+            return;
+        }
+        postGenerate({
+            provider: 'gpt',
+            prompt: prompt,
+            model: document.getElementById('id-gpt-model').value,
+            size: document.getElementById('id-gpt-size').value
+        });
+    });
+
+    document.getElementById('btn-gemini-generate').addEventListener('click', function () {
+        var prompt = document.getElementById('id-gemini-prompt').value.trim();
+        if (!prompt) {
+            showError('请填写画面描述');
+            return;
+        }
+        var fileInput = document.getElementById('id-gemini-ref');
+        var file = fileInput.files && fileInput.files[0];
+        function send(refB64, refMime) {
+            var payload = {
+                provider: 'gemini',
+                prompt: prompt,
+                model: document.getElementById('id-gemini-model').value,
+                aspect_ratio: document.getElementById('id-gemini-aspect').value,
+                image_size: document.getElementById('id-gemini-resolution').value
+            };
+            if (refB64) {
+                payload.reference_b64 = refB64;
+                payload.reference_mime = refMime || 'image/png';
+            }
+            postGenerate(payload);
+        }
+        if (!file) {
+            send(null, null);
+            return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+            var text = reader.result;
+            if (typeof text !== 'string') {
+                showError('无法读取参考图');
+                return;
+            }
+            var comma = text.indexOf(',');
+            var header = text.slice(0, comma);
+            var b64 = text.slice(comma + 1);
+            var mime = 'image/png';
+            var m = /^data:([^;]+);/.exec(header);
+            if (m) mime = m[1];
+            send(b64, mime);
+        };
+        reader.onerror = function () {
+            showError('读取参考图失败');
+        };
+        reader.readAsDataURL(file);
+    });
+})();
+</script>
+{% endblock %}

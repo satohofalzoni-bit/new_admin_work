@@ -1,0 +1,18 @@
+<div class="client-kb-summary small">
+    <div class="mb-1">
+        <span class="text-muted">企业：</span>
+        {% if client.kb_enterprise_doc %}
+        <span class="badge rounded-pill bg-primary" title="上传于 {{ client.kb_enterprise_doc.uploaded_at|date:'Y-m-d H:i' }}">{{ client.kb_enterprise_doc.document_display_name }}</span>
+        {% else %}
+        <span class="text-muted">暂无</span>
+        {% endif %}
+    </div>
+    <div class="d-flex flex-wrap gap-1 align-items-center">
+        <span class="text-muted">业务：</span>
+        {% for doc in client.kb_business_docs %}
+        <span class="badge rounded-pill bg-secondary" title="上传于 {{ doc.uploaded_at|date:'Y-m-d H:i' }}">{{ doc.document_display_name }}</span>
+        {% empty %}
+        <span class="text-muted">暂无</span>
+        {% endfor %}
+    </div>
+</div>

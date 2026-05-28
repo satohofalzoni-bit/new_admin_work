@@ -1,0 +1,26 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Admin系统{% endblock %}</title>
+    <link href="{% static 'vendor/bootstrap5/css/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'core/css/app.css' %}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="app-body bg-light app-has-fixed-navbar">
+{% include 'core/partials/app_navbar.html' %}
+<section class="app-auth-section py-5">
+    <div class="container app-auth-wrap">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-body p-4 p-md-5">
+                {% block content %}{% endblock %}
+            </div>
+        </div>
+    </div>
+</section>
+<script src="{% static 'vendor/bootstrap5/js/bootstrap.bundle.min.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

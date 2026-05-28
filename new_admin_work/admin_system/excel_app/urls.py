@@ -1,0 +1,42 @@
+from django.urls import path
+from . import views
+
+app_name = 'excel_app'
+
+urlpatterns = [
+    path('api/article/<int:article_id>/content/', views.article_copy_content_json, name='article_copy_content_json'),
+    path('api/deepseek-article/<int:article_id>/content/', views.deepseek_article_content_json, name='deepseek_article_content_json'),
+    path('api/deepseek-article/<int:article_id>/regenerate/', views.deepseek_regenerate_api, name='deepseek_regenerate_api'),
+    path('api/deepseek-article/<int:article_id>/delete/', views.deepseek_article_delete_api, name='deepseek_article_delete_api'),
+    path('api/knowledge-datasets/', views.knowledge_datasets_api, name='knowledge_datasets_api'),
+    path('api/knowledge-datasets/create/', views.create_knowledge_dataset_api, name='create_knowledge_dataset_api'),
+    path('api/coze-workspaces/', views.coze_workspaces_api, name='coze_workspaces_api'),
+    path('deepseek/generate/<int:upload_id>/<int:row_index>/', views.deepseek_generate_api, name='deepseek_generate_api'),
+    path('api/knowledge-base/documents/', views.excel_knowledge_base_list_api, name='excel_knowledge_base_list_api'),
+    path('api/knowledge-base/upload/', views.excel_knowledge_base_upload_api, name='excel_knowledge_base_upload_api'),
+    path('api/knowledge-base/<int:doc_id>/delete/', views.excel_knowledge_base_delete_api, name='excel_knowledge_base_delete_api'),
+    path('api/upload/<int:upload_id>/documents/', views.knowledge_documents_api, name='knowledge_documents_api'),
+    path('api/upload/<int:upload_id>/preview/', views.upload_preview_api, name='upload_preview_api'),
+    path('api/upload/<int:upload_id>/rows/', views.upload_row_create_api, name='upload_row_create_api'),
+    path('api/upload/<int:upload_id>/rows/<int:row_id>/', views.upload_row_update_api, name='upload_row_update_api'),
+    path('api/upload/<int:upload_id>/rows/<int:row_id>/delete/', views.upload_row_delete_api, name='upload_row_delete_api'),
+    path('history/', views.generation_history, name='generation_history'),
+    path('api/history/delete/', views.history_delete_api, name='history_delete_api'),
+    path('prompts/', views.prompt_management, name='prompt_management'),
+    path('api/prompts/', views.prompt_list_api, name='prompt_list_api'),
+    path('api/prompts/create/', views.prompt_create_api, name='prompt_create_api'),
+    path('api/prompts/<int:prompt_id>/update/', views.prompt_update_api, name='prompt_update_api'),
+    path('api/prompts/<int:prompt_id>/delete/', views.prompt_delete_api, name='prompt_delete_api'),
+    path('rewrite/', views.rewrite_copywriting, name='rewrite_copywriting'),
+    path('api/rewrite/generate/', views.rewrite_generate_api, name='rewrite_generate_api'),
+    path('api/rewrite/<int:item_id>/content/', views.rewrite_content_json, name='rewrite_content_json'),
+    path('api/rewrite/<int:item_id>/delete/', views.rewrite_delete_api, name='rewrite_delete_api'),
+    path('', views.index, name='index'),
+    path('upload/', views.upload_excel, name='upload_excel'),
+    path('process/<int:upload_id>/', views.process_excel, name='process_excel'),
+    path('process/<int:upload_id>/start/', views.start_processing, name='start_processing'),
+    path('generate/<int:upload_id>/<int:row_index>/', views.generate_single_article, name='generate_single_article'),
+    path('results/<int:upload_id>/', views.view_results, name='view_results'),
+    path('article/<int:article_id>/', views.article_detail, name='article_detail'),
+    path('delete/<int:upload_id>/', views.delete_upload, name='delete_upload'),
+]

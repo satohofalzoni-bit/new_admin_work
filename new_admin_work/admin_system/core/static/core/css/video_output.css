@@ -1,0 +1,145 @@
+/* Video output list + modals field hints */
+
+.header-row-vo {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    gap: 1rem;
+}
+
+.header-row-vo h2 {
+    margin: 0;
+}
+
+.search-form-vo {
+    display: flex;
+    align-items: center;
+    flex: 1 1 280px;
+    max-width: 480px;
+    gap: 0.5rem;
+}
+
+.search-form-vo input[type="text"] {
+    flex: 1;
+    min-width: 0;
+}
+
+.table-wrap-vo {
+    margin-top: 1rem;
+    overflow-x: auto;
+    border: 1px solid #dbdbdb;
+    border-radius: 6px;
+}
+
+.table-wrap-vo table {
+    width: 100%;
+    min-width: 800px;
+}
+
+.td-copy {
+    max-width: 280px;
+    word-break: break-word;
+}
+
+.empty-tip {
+    color: #7a7a7a;
+    text-align: center;
+    padding: 2rem 1rem;
+}
+
+.row-actions {
+    white-space: normal;
+}
+
+.row-actions .btn {
+    vertical-align: middle;
+}
+
+.row-actions a:not(.btn) {
+    display: inline-block;
+    margin-right: 8px;
+    margin-bottom: 4px;
+    padding: 4px 10px;
+    font-size: 13px;
+    line-height: 1.4;
+    border-radius: 6px;
+    border: 1px solid rgba(72, 100, 200, 0.45);
+    background: #fff;
+    color: var(--app-brand-blue, #728ae8);
+    text-decoration: none !important;
+    cursor: pointer;
+}
+
+.row-actions a:not(.btn):hover {
+    background: rgba(114, 138, 232, 0.08);
+}
+
+.row-actions .delete-btn:not(.btn) {
+    color: #b91c1c;
+    border-color: rgba(185, 48, 62, 0.45);
+}
+
+.muted {
+    color: #666;
+    font-size: 13px;
+}
+
+.img-links {
+    line-height: 1.5;
+    vertical-align: top;
+}
+
+.uploaded-imgs-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px 8px;
+    max-width: 100%;
+}
+
+.uploaded-imgs-grid .vo-img-link {
+    width: 100%;
+    justify-content: center;
+    text-decoration: none !important;
+    box-sizing: border-box;
+}
+
+.return-video-block {
+    line-height: 1.5;
+}
+
+.return-video-block > div + div {
+    margin-top: 6px;
+}
+
+.return-video-block .btn {
+    text-decoration: none !important;
+}
+
+.return-video-url {
+    font-size: 12px;
+    color: #666;
+    margin-top: 4px;
+    word-break: break-all;
+}
+
+.file-pick-list {
+    font-size: 12px;
+    color: #555;
+    margin-top: 6px;
+    line-height: 1.4;
+    max-height: 72px;
+    overflow: auto;
+}
+
+.current-imgs {
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.field-hint {
+    font-size: 12px;
+    color: #888;
+    margin-top: 4px;
+}

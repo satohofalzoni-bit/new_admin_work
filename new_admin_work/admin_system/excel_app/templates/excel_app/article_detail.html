@@ -1,0 +1,106 @@
+{% extends 'excel_app/base_embed.html' %}
+
+{% block excel_title %}文章详情{% endblock %}
+
+{% block excel_body %}
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <div class="card">
+            <div class="card-header card-header-excel d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h4 class="mb-0">📄 文章详情 - 第{{ article.row_number }}行</h4>
+                <a href="{% url 'excel_app:view_results' article.excel_upload.id %}" class="btn btn-secondary btn-sm">返回结果列表</a>
+            </div>
+            <div class="card-body">
+                {% if article.status == 'success' %}
+                <div class="mb-4">
+                    <h5>✅ 生成成功</h5>
+                    <p class="text-muted small">创建时间: {{ article.created_at|date:"Y-m-d H:i:s" }}</p>
+                </div>
+
+                <div class="mb-4">
+                    <h6>输入数据:</h6>
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <dl class="row">
+                                {% for key, value in article.input_data.items %}
+                                <dt class="col-sm-3">{{ key }}:</dt>
+                                <dd class="col-sm-9">{{ value }}</dd>
+                                {% endfor %}
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <h6 class="mb-0">生成的文章:</h6>
+                        <div>
+                            <button type="button" class="btn btn-sm btn-primary" onclick="copyArticle()">复制文章</button>
+                            <button type="button" class="btn btn-sm btn-success" onclick="downloadArticle()">下载文章</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="article-content" id="articleContent">{{ article.generated_article }}</div>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="mb-4">
+                    <h5>❌ 生成失败</h5>
+                    <p class="text-muted small">创建时间: {{ article.created_at|date:"Y-m-d H:i:s" }}</p>
+                </div>
+
+                <div class="mb-4">
+                    <h6>输入数据:</h6>
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <dl class="row">
+                                {% for key, value in article.input_data.items %}
+                                <dt class="col-sm-3">{{ key }}:</dt>
+                                <dd class="col-sm-9">{{ value }}</dd>
+                                {% endfor %}
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h6>错误信息:</h6>
+                    <div class="alert alert-danger">
+                        {{ article.error_message }}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block excel_scripts %}
+<script>
+function copyArticle() {
+    const articleContent = document.getElementById('articleContent').innerText;
+    navigator.clipboard.writeText(articleContent).then(() => {
+        alert('文章内容已复制到剪贴板！');
+    }).catch(err => {
+        console.error('复制失败:', err);
+        alert('复制失败，请手动复制。');
+    });
+}
+
+function downloadArticle() {
+    const articleContent = document.getElementById('articleContent').innerText;
+    const blob = new Blob([articleContent], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `article_row_{{ article.row_number }}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+</script>
+{% endblock %}

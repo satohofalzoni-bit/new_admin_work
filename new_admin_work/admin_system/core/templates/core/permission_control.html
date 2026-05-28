@@ -1,0 +1,35 @@
+{% extends "core/base_app.html" %}
+{% block title %}权限控制 - Admin系统{% endblock %}
+{% block sidebar_nav_extra %}
+<li><a href="/permission-control/">权限控制</a></li>
+{% endblock %}
+{% block content %}
+<h2 class="fs-4 fw-semibold mb-3">权限控制</h2>
+<div class="mb-5">
+    <h3 class="fs-5 fw-semibold mb-3">权限管理说明</h3>
+    <p>本系统基于 Django 内置的权限系统，实现了以下权限控制：</p>
+    <ul>
+        <li>超级用户：拥有系统的所有权限，可以管理所有用户和数据</li>
+        <li>普通用户：可以上传和查看自己的文档</li>
+        <li>未登录用户：只能查看系统首页，不能进行其他操作</li>
+    </ul>
+</div>
+<div class="mb-5">
+    <h3 class="fs-5 fw-semibold mb-3">当前用户权限</h3>
+    <p>您当前的用户类型：{% if user.is_superuser %}超级用户{% else %}普通用户{% endif %}</p>
+    <p>您拥有的权限：</p>
+    <ul>
+        <li>登录系统</li>
+        <li>管理个人信息</li>
+        {% if user.is_authenticated %}
+            <li>上传文档</li>
+            <li>查看文档</li>
+        {% endif %}
+        {% if user.is_superuser %}
+            <li>管理所有用户</li>
+            <li>管理所有文档</li>
+            <li>访问管理后台</li>
+        {% endif %}
+    </ul>
+</div>
+{% endblock %}

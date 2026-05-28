@@ -1,0 +1,19 @@
+.kb-client-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.kb-actions-cell {
+    white-space: normal;
+}
+
+.kb-actions-cell .button {
+    margin: 0.125rem 0.25rem 0.125rem 0;
+    vertical-align: middle;
+}
+
+.kb-client-card .table-responsive {
+    overflow-x: auto;
+}

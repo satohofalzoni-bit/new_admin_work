@@ -1,0 +1,181 @@
+<script>
+function getKbListClientFilter() {
+    const el = document.getElementById('kbListClientFilter');
+    return el ? el.value : '';
+}
+
+function kbDocumentsBodyForCategory(categoryCode) {
+    return categoryCode === 'enterprise'
+        ? document.getElementById('kbEnterpriseDocumentsBody')
+        : document.getElementById('kbBusinessDocumentsBody');
+}
+
+function kbDocumentsEmptyIdForCategory(categoryCode) {
+    return categoryCode === 'enterprise' ? 'kbEnterpriseDocumentsEmpty' : 'kbBusinessDocumentsEmpty';
+}
+
+function kbDocumentsEmptyMessage(categoryCode) {
+    const filtered = getKbListClientFilter();
+    if (categoryCode === 'enterprise') {
+        return filtered ? '该客户暂无企业知识库' : '暂无企业知识库，请在上方上传';
+    }
+    return filtered ? '该客户暂无业务知识库' : '暂无业务知识库，请在上方上传';
+}
+
+function buildKbDocumentRowHtml(item) {
+    return `
+        <tr data-doc-id="${item.id}" data-kb-category="${escapeHtml(item.document_category_code || 'business')}">
+            <td>${escapeHtml(item.client_name || '—')}</td>
+            <td>${escapeHtml(item.title || '')}</td>
+            <td>${escapeHtml(item.file_name || '')}</td>
+            <td>${escapeHtml(item.uploaded_at || '')}</td>
+            <td>
+                <button type="button" class="btn btn-sm btn-danger" onclick="deleteKbDocument(${item.id})">删除</button>
+            </td>
+        </tr>
+    `;
+}
+
+function upsertKbDocumentRow(item) {
+    const filterValue = getKbListClientFilter();
+    if (filterValue && String(item.client_id || '') !== String(filterValue)) {
+        return;
+    }
+    const categoryCode = item.document_category_code || 'business';
+    const tbody = kbDocumentsBodyForCategory(categoryCode);
+    if (!tbody) return;
+    const emptyRow = document.getElementById(kbDocumentsEmptyIdForCategory(categoryCode));
+    if (emptyRow) emptyRow.remove();
+
+    const existing = tbody.querySelector('tr[data-doc-id="' + item.id + '"]');
+    if (existing) {
+        existing.outerHTML = buildKbDocumentRowHtml(item);
+        return;
+    }
+    tbody.insertAdjacentHTML('afterbegin', buildKbDocumentRowHtml(item));
+}
+
+function wireKbListClientFilter() {
+    const el = document.getElementById('kbListClientFilter');
+    if (!el) return;
+    el.addEventListener('change', function() {
+        const url = new URL(window.location.href);
+        if (el.value) {
+            url.searchParams.set('kb_client_id', el.value);
+        } else {
+            url.searchParams.delete('kb_client_id');
+        }
+        window.location.href = url.toString();
+    });
+}
+
+function wireKbUploadForms() {
+    document.querySelectorAll('.kb-upload-form').forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const clientSelect = form.querySelector('.kb-upload-client-select');
+            const fileInput = form.querySelector('.kb-upload-file-input');
+            if (clientSelect && !clientSelect.value) {
+                alert('请先选择客户');
+                return;
+            }
+            if (fileInput && !fileInput.files.length) {
+                alert('请选择要上传的文件');
+                return;
+            }
+            const btn = form.querySelector('.kb-upload-btn');
+            const formData = new FormData(form);
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 上传中…';
+            }
+            fetch(`${window.__EXCEL_BASE__}/api/knowledge-base/upload/`, {
+                method: 'POST',
+                body: formData
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.status === 'success') {
+                    upsertKbDocumentRow(data.item);
+                    form.reset();
+                    if (typeof onKbDocumentUploaded === 'function') {
+                        onKbDocumentUploaded(data.item);
+                    }
+                    if (data.message) {
+                        alert(data.message);
+                    }
+                } else {
+                    alert('上传失败：' + (data.message || '未知错误'));
+                }
+            })
+            .catch(function(err) {
+                alert('上传失败：' + err.message);
+            })
+            .finally(function() {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-cloud-upload"></i> 上传';
+                }
+            });
+        });
+    });
+}
+
+function deleteKbDocument(docId) {
+    if (!confirm('确定删除该知识库文档？删除后不可恢复。')) return;
+    fetch(`${window.__EXCEL_BASE__}/api/knowledge-base/${docId}/delete/`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCookie('csrftoken') }
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.status !== 'success') {
+            alert('删除失败：' + (data.message || '未知错误'));
+            return;
+        }
+        const row = document.querySelector('tr[data-doc-id="' + docId + '"]');
+        const categoryCode = row ? row.getAttribute('data-kb-category') : 'business';
+        if (row) row.remove();
+        if (typeof onKbDocumentDeleted === 'function') {
+            onKbDocumentDeleted(docId);
+        }
+        const tbody = kbDocumentsBodyForCategory(categoryCode);
+        if (tbody && !tbody.querySelector('tr[data-doc-id]')) {
+            tbody.innerHTML = '<tr id="' + kbDocumentsEmptyIdForCategory(categoryCode) + '"><td colspan="5" class="text-muted text-center py-3">' + kbDocumentsEmptyMessage(categoryCode) + '</td></tr>';
+        }
+    })
+    .catch(function(err) {
+        alert('删除失败：' + err.message);
+    });
+}
+
+function renderGroupedKnowledgeDocList(listEl, emptyEl, items, renderItemHtml) {
+    if (!listEl || !emptyEl) return;
+    if (!items || !items.length) {
+        listEl.innerHTML = '';
+        emptyEl.style.display = 'block';
+        return false;
+    }
+    emptyEl.style.display = 'none';
+    const enterprise = items.filter(function(item) { return item.document_category_code === 'enterprise'; });
+    const business = items.filter(function(item) { return item.document_category_code === 'business'; });
+    let html = '';
+    if (enterprise.length) {
+        html += '<div class="kb-pick-group mb-2"><div class="small fw-semibold text-muted mb-2">企业知识库</div>';
+        html += enterprise.map(renderItemHtml).join('');
+        html += '</div>';
+    }
+    if (business.length) {
+        html += '<div class="kb-pick-group"><div class="small fw-semibold text-muted mb-2">业务知识库</div>';
+        html += business.map(renderItemHtml).join('');
+        html += '</div>';
+    }
+    if (!html) {
+        listEl.innerHTML = '';
+        emptyEl.style.display = 'block';
+        return false;
+    }
+    listEl.innerHTML = html;
+    return true;
+}
+</script>

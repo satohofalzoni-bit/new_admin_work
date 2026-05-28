@@ -1,0 +1,21 @@
+{% extends "core/base_auth.html" %}
+{% block title %}登录 - Admin系统{% endblock %}
+{% block content %}
+<h2 class="fs-4 fw-semibold text-center mb-3">用户登录</h2>
+{% include 'core/partials/messages.html' %}
+<form method="post">
+    {% csrf_token %}
+    <div class="mb-3">
+        <label class="form-label" for="username">账户</label>
+        <input class="form-control" type="text" id="username" name="username" required autocomplete="username">
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="password">密码</label>
+        <input class="form-control" type="password" id="password" name="password" required autocomplete="current-password">
+    </div>
+    <div class="d-grid">
+        <button class="btn btn-primary" type="submit">登录</button>
+    </div>
+</form>
+<p class="text-center mt-4 text-muted small">账号由管理员统一开通；如需使用请联系管理员。</p>
+{% endblock %}

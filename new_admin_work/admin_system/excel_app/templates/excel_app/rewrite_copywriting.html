@@ -1,0 +1,625 @@
+{% extends 'excel_app/base_embed.html' %}
+
+{% block excel_title %}仿写文案{% endblock %}
+
+{% block excel_body %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header card-header-excel">
+                <h4 class="mb-0">✍️ 仿写文案</h4>
+            </div>
+            <div class="card-body">
+                <div class="row g-3 align-items-end">
+                    <div class="col-lg-2 col-md-4">
+                        <label for="rewriteClientSelect" class="form-label">客户 <span class="text-danger">*</span></label>
+                        {% if excel_clients %}
+                        <select id="rewriteClientSelect" class="form-select" required>
+                            <option value="">请选择客户</option>
+                            {% for c in excel_clients %}
+                            <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                        {% else %}
+                        <p class="text-muted small mb-0">请先在「客户管理」中添加客户。</p>
+                        {% endif %}
+                    </div>
+                    <div class="col-lg-2 col-md-4">
+                        <label class="form-label d-block">知识库</label>
+                        <button type="button" class="btn btn-outline-primary w-100" onclick="openRewriteKbModal()" {% if not excel_clients %}disabled{% endif %}>
+                            <i class="bi bi-journal-text"></i> 选择知识库
+                            <span class="badge bg-secondary ms-1" id="rewriteKbCount" style="display: none;">0</span>
+                        </button>
+                        <div class="form-text" id="rewriteKbSummary">未选择（可选）</div>
+                    </div>
+                    <div class="col-lg-2 col-md-4">
+                        <label class="form-label d-block">提示词</label>
+                        <button type="button" class="btn btn-outline-secondary w-100" onclick="openRewritePromptModal()" {% if not excel_clients %}disabled{% endif %}>
+                            <i class="bi bi-chat-text"></i> 选择提示词
+                        </button>
+                        <div class="form-text" id="rewritePromptSummary">未选择（可选）</div>
+                    </div>
+                    <div class="col-lg-4 col-md-8">
+                        <label for="rewriteSourceUrl" class="form-label">仿写链接 <span class="text-danger">*</span></label>
+                        <input type="url" class="form-control" id="rewriteSourceUrl" placeholder="https://example.com/article" {% if not excel_clients %}disabled{% endif %}>
+                    </div>
+                    <div class="col-lg-2 col-md-4">
+                        <button type="button" class="btn btn-success w-100 btn-lg" id="rewriteSubmitBtn" onclick="submitRewrite()" {% if not excel_clients %}disabled{% endif %}>
+                            <i class="bi bi-stars"></i> 仿写
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-header card-header-excel d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h4 class="mb-0">📋 已生成的仿写文案</h4>
+                <select id="rewriteListClientFilter" class="form-select form-select-sm upload-list-client-filter" aria-label="按客户筛选">
+                    <option value="">全部客户</option>
+                    {% for c in excel_clients %}
+                    <option value="{{ c.id }}" {% if client_filter_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>客户</th>
+                                <th>知识库</th>
+                                <th>提示词</th>
+                                <th>仿写链接</th>
+                                <th>状态</th>
+                                <th>生成时间</th>
+                                <th style="min-width: 200px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rewriteItemsBody">
+                            {% for item in items %}
+                            <tr data-item-id="{{ item.id }}">
+                                <td>{{ item.client.name }}</td>
+                                <td><small>{% if item.knowledge_doc_titles %}{{ item.knowledge_doc_titles|join:"、" }}{% else %}—{% endif %}</small></td>
+                                <td><small>{{ item.prompt.name|default:"—" }}</small></td>
+                                <td><a href="{{ item.source_url }}" target="_blank" rel="noopener" class="small text-break">{{ item.source_url|truncatechars:48 }}</a></td>
+                                <td>
+                                    {% if item.status == 'success' %}
+                                        <span class="status-badge status-success">成功</span>
+                                    {% else %}
+                                        <span class="status-badge status-error" title="{{ item.error_message|default:'' }}">失败</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ item.created_at|date:"Y-m-d H:i" }}</td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        {% if item.status == 'success' and item.article_text %}
+                                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="previewRewrite({{ item.id }})">预览</button>
+                                        {% endif %}
+                                        {% if item.status == 'success' and item.docx_file %}
+                                        <a href="{{ item.docx_file.url }}" class="btn btn-sm btn-primary" download>下载 Word</a>
+                                        {% endif %}
+                                        <button type="button" class="btn btn-sm btn-danger" onclick="deleteRewriteItem({{ item.id }})">删除</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr id="rewriteItemsEmpty">
+                                <td colspan="7" class="text-muted text-center py-4">暂无仿写记录，请在上方填写信息后点击「仿写」</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block excel_modals %}
+<div class="modal fade" id="rewriteKbModal" tabindex="-1" aria-labelledby="rewriteKbModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="rewriteKbModalLabel">选择知识库</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <p class="small text-muted mb-0" id="rewriteKbModalHint">请先选择客户，再勾选参考文档（可选）。</p>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadRewriteKbDocuments()">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新
+                    </button>
+                </div>
+                <div id="rewriteKbList" class="knowledge-doc-list knowledge-doc-list-modal"></div>
+                <p id="rewriteKbEmpty" class="text-muted small mb-0 mt-2" style="display: none;"></p>
+            </div>
+            <div class="modal-footer">
+                <span class="small text-muted me-auto" id="rewriteKbModalSummary">未选择</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="rewritePromptModal" tabindex="-1" aria-labelledby="rewritePromptModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="rewritePromptModalLabel">选择提示词</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <p class="small text-muted mb-0">选择一条「仿写」类型提示词作为仿写的附加要求（可选）。可在「提示词管理」中维护。</p>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadRewritePromptList()">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新
+                    </button>
+                </div>
+                <div id="rewritePromptList" class="knowledge-doc-list knowledge-doc-list-modal"></div>
+                <p id="rewritePromptEmpty" class="text-muted small mb-0 mt-2" style="display: none;"></p>
+            </div>
+            <div class="modal-footer">
+                <span class="small text-muted me-auto" id="rewritePromptModalSummary">未选择</span>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearRewritePromptSelection()">不选择</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="rewritePreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="rewritePreviewModalLabel">仿写预览</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div id="rewritePreviewLoading" class="text-center text-muted py-5">加载中…</div>
+                <div id="rewritePreviewContent" class="excel-article-preview article-content" style="display: none;"></div>
+            </div>
+            <div class="modal-footer">
+                <a href="#" id="rewritePreviewDownload" class="btn btn-primary btn-sm" style="display: none;" download>下载 Word</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block excel_scripts %}
+{% include 'excel_app/partials/kb_doc_list_helpers.html' %}
+<script>
+let rewriteSelectedDocIds = [];
+let rewriteKbCatalog = [];
+let rewriteSelectedPromptId = null;
+let rewritePromptCatalog = [];
+
+const REWRITE_PROMPT_STORAGE_KEY = 'rewrite_selected_prompt_id';
+
+function loadRewritePromptFromStorage() {
+    try {
+        const raw = sessionStorage.getItem(REWRITE_PROMPT_STORAGE_KEY);
+        rewriteSelectedPromptId = raw ? Number(raw) : null;
+        if (rewriteSelectedPromptId && !Number.isFinite(rewriteSelectedPromptId)) {
+            rewriteSelectedPromptId = null;
+        }
+    } catch (err) {
+        rewriteSelectedPromptId = null;
+    }
+}
+
+function saveRewritePromptToStorage() {
+    if (rewriteSelectedPromptId) {
+        sessionStorage.setItem(REWRITE_PROMPT_STORAGE_KEY, String(rewriteSelectedPromptId));
+    } else {
+        sessionStorage.removeItem(REWRITE_PROMPT_STORAGE_KEY);
+    }
+}
+
+function rewriteKbStorageKey(clientId) {
+    return 'rewrite_kb_docs_' + (clientId || '');
+}
+
+function loadRewriteKbSelectionFromStorage(clientId) {
+    if (!clientId) {
+        rewriteSelectedDocIds = [];
+        return;
+    }
+    try {
+        const raw = sessionStorage.getItem(rewriteKbStorageKey(clientId));
+        rewriteSelectedDocIds = raw ? JSON.parse(raw).map(Number).filter(Boolean) : [];
+    } catch (err) {
+        rewriteSelectedDocIds = [];
+    }
+}
+
+function saveRewriteKbSelectionToStorage(clientId) {
+    if (!clientId) return;
+    sessionStorage.setItem(rewriteKbStorageKey(clientId), JSON.stringify(rewriteSelectedDocIds));
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text == null ? '' : String(text);
+    return div.innerHTML;
+}
+
+function formatArticlePreview(text) {
+    if (!text) return '<p class="text-muted mb-0">暂无正文</p>';
+    return text.replace(/\r\n/g, '\n').split('\n').map(function(line) {
+        const trimmed = line.trim();
+        if (!trimmed) return '';
+        if (trimmed.startsWith('### ')) return '<h5>' + escapeHtml(trimmed.slice(4)) + '</h5>';
+        if (trimmed.startsWith('## ')) return '<h4>' + escapeHtml(trimmed.slice(3)) + '</h4>';
+        if (trimmed.startsWith('# ')) return '<h3>' + escapeHtml(trimmed.slice(2)) + '</h3>';
+        return '<p>' + escapeHtml(line) + '</p>';
+    }).join('');
+}
+
+function updateRewriteKbSummary() {
+    const names = rewriteSelectedDocIds.map(function(id) {
+        const item = rewriteKbCatalog.find(function(d) { return d.id === id; });
+        return item ? item.title : ('文档#' + id);
+    });
+    const count = rewriteSelectedDocIds.length;
+    const countBadge = document.getElementById('rewriteKbCount');
+    if (countBadge) {
+        countBadge.style.display = count > 0 ? 'inline-block' : 'none';
+        countBadge.textContent = String(count);
+    }
+    const summary = document.getElementById('rewriteKbSummary');
+    if (summary) {
+        summary.textContent = count > 0 ? names.join('、') : '未选择';
+    }
+    const modalSummary = document.getElementById('rewriteKbModalSummary');
+    if (modalSummary) {
+        modalSummary.textContent = count > 0 ? ('已选 ' + count + ' 个：' + names.join('、')) : '未选择';
+    }
+}
+
+function updateRewritePromptSummary() {
+    const item = rewritePromptCatalog.find(function(p) { return p.id === rewriteSelectedPromptId; });
+    const name = item ? item.name : '';
+    const summary = document.getElementById('rewritePromptSummary');
+    if (summary) {
+        summary.textContent = name || '未选择（可选）';
+    }
+    const modalSummary = document.getElementById('rewritePromptModalSummary');
+    if (modalSummary) {
+        modalSummary.textContent = name ? ('已选：' + name) : '未选择';
+    }
+}
+
+function selectRewritePrompt(promptId) {
+    rewriteSelectedPromptId = promptId ? Number(promptId) : null;
+    saveRewritePromptToStorage();
+    updateRewritePromptSummary();
+    renderRewritePromptList(rewritePromptCatalog);
+}
+
+function clearRewritePromptSelection() {
+    selectRewritePrompt(null);
+}
+
+async function loadRewritePromptList() {
+    const listEl = document.getElementById('rewritePromptList');
+    const emptyEl = document.getElementById('rewritePromptEmpty');
+    if (listEl) listEl.innerHTML = '<div class="text-muted small">加载中…</div>';
+    try {
+        const res = await fetch(`${window.__EXCEL_BASE__}/api/prompts/?field_type=${encodeURIComponent('仿写')}`);
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error(data.message || '加载失败');
+        rewritePromptCatalog = data.items || [];
+        if (rewriteSelectedPromptId && !rewritePromptCatalog.some(function(p) { return p.id === rewriteSelectedPromptId; })) {
+            selectRewritePrompt(null);
+        }
+        renderRewritePromptList(rewritePromptCatalog);
+    } catch (err) {
+        if (listEl) listEl.innerHTML = '';
+        if (emptyEl) {
+            emptyEl.style.display = 'block';
+            emptyEl.textContent = '加载失败：' + err.message;
+        }
+    }
+}
+
+function renderRewritePromptList(items) {
+    const listEl = document.getElementById('rewritePromptList');
+    const emptyEl = document.getElementById('rewritePromptEmpty');
+    if (!listEl) return;
+
+    if (!items || !items.length) {
+        listEl.innerHTML = '';
+        if (emptyEl) {
+            emptyEl.style.display = 'block';
+            emptyEl.innerHTML = '暂无「仿写」类型提示词，请先在「文案生成 → 提示词管理」中<a href="' + window.__EXCEL_BASE__ + '/prompts/">添加</a>。';
+        }
+        updateRewritePromptSummary();
+        return;
+    }
+    if (emptyEl) emptyEl.style.display = 'none';
+    listEl.innerHTML = items.map(function(item) {
+        const checked = rewriteSelectedPromptId === item.id ? 'checked' : '';
+        return `
+            <div class="form-check knowledge-doc-item">
+                <input class="form-check-input" type="radio" name="rewritePromptPick" id="rewrite-prompt-${item.id}" value="${item.id}" ${checked}
+                    onchange="selectRewritePrompt(${item.id})">
+                <label class="form-check-label" for="rewrite-prompt-${item.id}">
+                    <strong>${escapeHtml(item.name)}</strong>
+                    <div class="text-muted small text-break">${escapeHtml((item.content || '').slice(0, 120))}${(item.content || '').length > 120 ? '…' : ''}</div>
+                </label>
+            </div>`;
+    }).join('');
+    updateRewritePromptSummary();
+}
+
+function openRewritePromptModal() {
+    loadRewritePromptList().then(function() {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('rewritePromptModal')).show();
+    });
+}
+
+function toggleRewriteKbDoc(docId, checked) {
+    docId = Number(docId);
+    if (checked) {
+        if (!rewriteSelectedDocIds.includes(docId)) rewriteSelectedDocIds.push(docId);
+    } else {
+        rewriteSelectedDocIds = rewriteSelectedDocIds.filter(function(x) { return x !== docId; });
+    }
+    const clientId = document.getElementById('rewriteClientSelect')?.value;
+    saveRewriteKbSelectionToStorage(clientId);
+    updateRewriteKbSummary();
+}
+
+async function loadRewriteKbDocuments() {
+    const clientId = document.getElementById('rewriteClientSelect')?.value;
+    const listEl = document.getElementById('rewriteKbList');
+    const emptyEl = document.getElementById('rewriteKbEmpty');
+    const hintEl = document.getElementById('rewriteKbModalHint');
+    if (!clientId) {
+        if (listEl) listEl.innerHTML = '';
+        if (emptyEl) {
+            emptyEl.style.display = 'block';
+            emptyEl.textContent = '请先在上方选择客户。';
+        }
+        updateRewriteKbSummary();
+        return;
+    }
+    if (listEl) listEl.innerHTML = '<div class="text-muted small">加载中…</div>';
+    try {
+        const res = await fetch(`${window.__EXCEL_BASE__}/api/knowledge-base/documents/?client_id=${encodeURIComponent(clientId)}`);
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error(data.message || '加载失败');
+        rewriteKbCatalog = data.items || [];
+        if (hintEl) {
+            hintEl.textContent = '勾选该客户下的企业知识库与业务知识库文档（可选）。';
+        }
+        const rendered = renderGroupedKnowledgeDocList(listEl, emptyEl, rewriteKbCatalog, function(item) {
+            const checked = rewriteSelectedDocIds.includes(item.id) ? 'checked' : '';
+            return `
+                <div class="form-check knowledge-doc-item">
+                    <input class="form-check-input" type="checkbox" id="rewrite-kb-${item.id}" value="${item.id}" ${checked}
+                        onchange="toggleRewriteKbDoc(${item.id}, this.checked)">
+                    <label class="form-check-label" for="rewrite-kb-${item.id}">
+                        ${escapeHtml(item.title)}
+                        <span class="badge bg-light text-dark ms-1">${escapeHtml(item.document_category || '')}</span>
+                        <span class="text-muted small">（${escapeHtml(item.uploaded_at || '')}）</span>
+                    </label>
+                </div>`;
+        });
+        if (!rendered && emptyEl) {
+            emptyEl.textContent = '该客户暂无知识库文档，请先在「客户管理」中为该客户上传知识库。';
+        }
+        updateRewriteKbSummary();
+    } catch (err) {
+        if (listEl) listEl.innerHTML = '';
+        if (emptyEl) {
+            emptyEl.style.display = 'block';
+            emptyEl.textContent = '加载失败：' + err.message;
+        }
+    }
+}
+
+function openRewriteKbModal() {
+    const clientId = document.getElementById('rewriteClientSelect')?.value;
+    if (!clientId) {
+        alert('请先选择客户');
+        return;
+    }
+    loadRewriteKbSelectionFromStorage(clientId);
+    loadRewriteKbDocuments().then(function() {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('rewriteKbModal')).show();
+    });
+}
+
+function buildRewriteRowHtml(item) {
+    const kbText = (item.knowledge_doc_titles && item.knowledge_doc_titles.length)
+        ? escapeHtml(item.knowledge_doc_titles.join('、')) : '—';
+    const promptText = item.prompt_name ? escapeHtml(item.prompt_name) : '—';
+    const statusHtml = item.status === 'success'
+        ? '<span class="status-badge status-success">成功</span>'
+        : `<span class="status-badge status-error" title="${escapeHtml(item.error_message || '')}">失败</span>`;
+    const previewBtn = (item.status === 'success')
+        ? `<button type="button" class="btn btn-sm btn-outline-primary" onclick="previewRewrite(${item.id})">预览</button>` : '';
+    const downloadBtn = item.download_url
+        ? `<a href="${item.download_url}" class="btn btn-sm btn-primary" download>下载 Word</a>` : '';
+    return `
+        <tr data-item-id="${item.id}">
+            <td>${escapeHtml(item.client_name || '—')}</td>
+            <td><small>${kbText}</small></td>
+            <td><small>${promptText}</small></td>
+            <td><a href="${escapeHtml(item.source_url)}" target="_blank" rel="noopener" class="small text-break">${escapeHtml(item.source_url)}</a></td>
+            <td>${statusHtml}</td>
+            <td>${escapeHtml(item.created_at || '')}</td>
+            <td>
+                <div class="d-flex flex-wrap gap-1">
+                    ${previewBtn}
+                    ${downloadBtn}
+                    <button type="button" class="btn btn-sm btn-danger" onclick="deleteRewriteItem(${item.id})">删除</button>
+                </div>
+            </td>
+        </tr>`;
+}
+
+function prependRewriteRow(item) {
+    const filterValue = document.getElementById('rewriteListClientFilter')?.value || '';
+    if (filterValue && String(item.client_id) !== String(filterValue)) return;
+    const tbody = document.getElementById('rewriteItemsBody');
+    if (!tbody) return;
+    const emptyRow = document.getElementById('rewriteItemsEmpty');
+    if (emptyRow) emptyRow.remove();
+    tbody.insertAdjacentHTML('afterbegin', buildRewriteRowHtml(item));
+}
+
+async function submitRewrite() {
+    const clientId = document.getElementById('rewriteClientSelect')?.value;
+    const sourceUrl = document.getElementById('rewriteSourceUrl')?.value?.trim();
+    if (!clientId) { alert('请选择客户'); return; }
+    if (!sourceUrl) { alert('请填写仿写链接'); return; }
+
+    const btn = document.getElementById('rewriteSubmitBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 仿写中…';
+    }
+    try {
+        const res = await fetch(`${window.__EXCEL_BASE__}/api/rewrite/generate/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                client_id: Number(clientId),
+                source_url: sourceUrl,
+                document_ids: rewriteSelectedDocIds,
+                prompt_id: rewriteSelectedPromptId || null
+            })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            if (data.item) prependRewriteRow(data.item);
+            alert(data.message || '仿写完成');
+        } else {
+            alert('仿写失败：' + (data.message || '未知错误'));
+            window.location.reload();
+        }
+    } catch (err) {
+        alert('网络错误：' + err.message);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-stars"></i> 仿写';
+        }
+    }
+}
+
+function previewRewrite(itemId) {
+    const modalEl = document.getElementById('rewritePreviewModal');
+    const loadingEl = document.getElementById('rewritePreviewLoading');
+    const contentEl = document.getElementById('rewritePreviewContent');
+    const titleEl = document.getElementById('rewritePreviewModalLabel');
+    const downloadEl = document.getElementById('rewritePreviewDownload');
+    loadingEl.style.display = 'block';
+    contentEl.style.display = 'none';
+    contentEl.innerHTML = '';
+    downloadEl.style.display = 'none';
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    fetch(`${window.__EXCEL_BASE__}/api/rewrite/${itemId}/content/`)
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            loadingEl.style.display = 'none';
+            contentEl.style.display = 'block';
+            titleEl.textContent = data.title ? ('仿写预览 · ' + data.title) : '仿写预览';
+            contentEl.innerHTML = formatArticlePreview(data.content || '');
+            if (data.download_url) {
+                downloadEl.href = data.download_url;
+                downloadEl.style.display = 'inline-block';
+            }
+        })
+        .catch(function() {
+            loadingEl.style.display = 'none';
+            contentEl.style.display = 'block';
+            contentEl.innerHTML = '<p class="text-danger mb-0">加载失败</p>';
+        });
+}
+
+function deleteRewriteItem(itemId) {
+    if (!confirm('确定删除该仿写记录？')) return;
+    fetch(`${window.__EXCEL_BASE__}/api/rewrite/${itemId}/delete/`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCookie('csrftoken') }
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.status === 'success') {
+            const row = document.querySelector(`#rewriteItemsBody tr[data-item-id="${itemId}"]`);
+            if (row) row.remove();
+            const tbody = document.getElementById('rewriteItemsBody');
+            if (tbody && !tbody.querySelector('tr[data-item-id]')) {
+                tbody.innerHTML = '<tr id="rewriteItemsEmpty"><td colspan="7" class="text-muted text-center py-4">暂无仿写记录</td></tr>';
+            }
+        } else {
+            alert('删除失败：' + (data.message || ''));
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const filterEl = document.getElementById('rewriteListClientFilter');
+    if (filterEl) {
+        filterEl.addEventListener('change', function() {
+            const url = new URL(window.location.href);
+            if (filterEl.value) url.searchParams.set('client_id', filterEl.value);
+            else url.searchParams.delete('client_id');
+            window.location.href = url.toString();
+        });
+    }
+    const clientSelect = document.getElementById('rewriteClientSelect');
+    if (clientSelect) {
+        clientSelect.addEventListener('change', function() {
+            loadRewriteKbSelectionFromStorage(clientSelect.value);
+            rewriteKbCatalog = [];
+            updateRewriteKbSummary();
+        });
+    }
+    if (clientSelect && clientSelect.value) {
+        loadRewriteKbSelectionFromStorage(clientSelect.value);
+    }
+    loadRewritePromptFromStorage();
+    fetch(`${window.__EXCEL_BASE__}/api/prompts/?field_type=${encodeURIComponent('仿写')}`)
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.status === 'success') {
+                rewritePromptCatalog = data.items || [];
+                if (rewriteSelectedPromptId && !rewritePromptCatalog.some(function(p) { return p.id === rewriteSelectedPromptId; })) {
+                    selectRewritePrompt(null);
+                }
+                updateRewritePromptSummary();
+            }
+        })
+        .catch(function() {});
+    updateRewriteKbSummary();
+});
+</script>
+{% endblock %}

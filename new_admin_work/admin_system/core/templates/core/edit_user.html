@@ -1,0 +1,33 @@
+{% extends "core/base_app.html" %}
+{% block title %}编辑用户 - Admin系统{% endblock %}
+{% block content %}
+<h2 class="fs-4 fw-semibold mb-3">编辑用户 — {{ user.username }}</h2>
+{% include 'core/partials/messages.html' %}
+<form method="post">
+    {% csrf_token %}
+    <div class="mb-3">
+        <label class="form-label" for="id_username">账户</label>
+        {{ form.username }}
+        <div class="form-text">可与姓名一致，支持中文；用于登录。</div>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.phone.id_for_label }}">手机号</label>
+        {{ form.phone }}
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="id_email">邮箱</label>
+        {{ form.email }}
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="id_password">密码（留空不修改）</label>
+        {{ form.password }}
+    </div>
+    <div class="form-check mb-3">
+        {{ form.is_active }}
+        <label class="form-check-label" for="{{ form.is_active.id_for_label }}">是否活跃</label>
+    </div>
+    <p class="small text-muted mb-3">超级用户权限不可在此页面修改；如需调整请使用 Django <code>createsuperuser</code> 或数据库操作。</p>
+    <button type="submit" class="btn btn-primary">保存修改</button>
+</form>
+<p class="mt-4"><a href="/user-management/">返回用户管理</a></p>
+{% endblock %}

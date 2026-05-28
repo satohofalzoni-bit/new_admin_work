@@ -1,0 +1,24 @@
+{% extends "core/base_app.html" %}
+{% load static %}
+{% block title %}媒体发布 - Admin系统{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'core/css/media_publish.css' %}">
+{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h2 class="fs-4 fw-semibold mb-2">媒体发布</h2>
+    <p class="text-muted mb-0">管理媒体投放记录与费用统计。</p>
+</div>
+<div class="mp-hub-grid">
+    <a href="{% url 'media_publish_cost' %}" class="mp-hub-card">
+        <div class="mp-hub-card-icon">📊</div>
+        <h3 class="mp-hub-card-title">费用总览</h3>
+        <p class="mp-hub-card-desc">查看全部客户历史总花费，以及按月份统计的各客户花费。</p>
+    </a>
+    <a href="{% url 'media_publish_list' %}" class="mp-hub-card">
+        <div class="mp-hub-card-icon">📋</div>
+        <h3 class="mp-hub-card-title">发布列表</h3>
+        <p class="mp-hub-card-desc">维护发布记录，含客户、媒体、价格、反链与链接检测。</p>
+    </a>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "core/base_app.html" %}
+{% block title %}编辑分类 - 客户管理{% endblock %}
+{% block content %}
+<h2 class="fs-4 fw-semibold mb-3">编辑客户 — {{ category.name }}</h2>
+<form method="post">
+    {% csrf_token %}
+    <div class="mb-3">
+        <label class="form-label" for="id_name">客户名称</label>
+        {{ form.name }}
+    </div>
+    <button type="submit" class="btn btn-primary">保存修改</button>
+</form>
+{% include 'core/partials/messages.html' with extra_class='mt-4' %}
+{% endblock %}

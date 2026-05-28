@@ -1,0 +1,244 @@
+/* 文案生成（原 Excel_to_Document）— 嵌入 Admin 外壳后的局部样式 */
+
+.excel-copywriting-scope .card-header-excel {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    font-weight: bold;
+}
+
+.excel-copywriting-scope .upload-area {
+    border: 2px dashed #667eea;
+    border-radius: 10px;
+    padding: 40px;
+    text-align: center;
+    background-color: #f8f9fa;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.excel-copywriting-scope .upload-area:hover {
+    background-color: #e9ecef;
+    border-color: #764ba2;
+}
+
+.excel-copywriting-scope .upload-area.dragover {
+    background-color: #e9ecef;
+    border-color: #764ba2;
+}
+
+.excel-copywriting-scope .article-content {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+.excel-copywriting-scope .excel-article-preview {
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 1.25rem 1.5rem;
+    line-height: 1.85;
+    background: #fff;
+}
+
+.excel-copywriting-scope .excel-article-preview h3,
+.excel-copywriting-scope .excel-article-preview h4,
+.excel-copywriting-scope .excel-article-preview h5 {
+    margin-top: 1.25rem;
+    margin-bottom: 0.75rem;
+}
+
+.excel-copywriting-scope .excel-article-preview p {
+    margin-bottom: 0.75rem;
+}
+
+.excel-copywriting-scope .status-badge {
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 0.85em;
+}
+
+.excel-copywriting-scope .status-success {
+    background-color: #d4edda;
+    color: #155724;
+}
+
+.excel-copywriting-scope .status-error {
+    background-color: #f8d7da;
+    color: #721c24;
+}
+
+.excel-copywriting-scope .status-pending {
+    background-color: #fff3cd;
+    color: #856404;
+}
+
+.excel-copywriting-scope .status-deleted {
+    background-color: #6c757d;
+    color: #fff;
+}
+
+.excel-copywriting-scope .row-article-badge,
+.row-article-badge {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.row-article-badge.row-article-pending {
+    background-color: #e9ecef;
+    color: #495057;
+}
+
+.row-article-badge.row-article-generated {
+    background-color: #198754;
+    color: #fff;
+}
+
+.row-article-badge.row-article-deleted {
+    background-color: #6c757d;
+    color: #fff;
+}
+
+.excel-copywriting-scope .field-type-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.85em;
+    font-weight: 500;
+}
+
+.excel-copywriting-scope .field-type-original {
+    background-color: #cfe2ff;
+    color: #084298;
+}
+
+.excel-copywriting-scope .field-type-rewrite {
+    background-color: #e2d9f3;
+    color: #432874;
+}
+
+.excel-copywriting-scope .table-responsive {
+    overflow-x: auto;
+}
+
+.excel-copywriting-scope a.article-result-link {
+    color: #0d6efd;
+    text-decoration: underline;
+    word-break: break-all;
+    cursor: pointer;
+}
+
+.excel-copywriting-scope a.article-result-link:hover {
+    color: #0a58ca;
+}
+
+.excel-copywriting-scope .knowledge-doc-list-modal {
+    max-height: 50vh;
+}
+
+.excel-copywriting-scope .knowledge-doc-list {
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.excel-copywriting-scope .knowledge-doc-item {
+    margin-bottom: 0.35rem;
+}
+
+/* 弹窗在 body 下，需独立样式 */
+.knowledge-doc-list-modal {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.knowledge-doc-list {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.knowledge-doc-item {
+    margin-bottom: 0.35rem;
+}
+
+.excel-article-preview {
+    padding: 1.25rem 1.5rem;
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+.excel-copywriting-scope .upload-list-client-filter {
+    min-width: 160px;
+    max-width: 220px;
+}
+
+.excel-copywriting-scope tr.recent-upload-row {
+    cursor: pointer;
+}
+
+.excel-copywriting-scope tr.recent-upload-row.table-active {
+    --bs-table-bg-state: rgba(102, 126, 234, 0.12);
+}
+
+.excel-copywriting-scope .custom-file-input::-webkit-file-upload-button {
+    visibility: hidden;
+}
+
+.excel-copywriting-scope .custom-file-input::before {
+    content: '选择文件';
+    display: inline-block;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 8px 16px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.excel-copywriting-scope .custom-file-input:hover::before {
+    background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+}
+
+.excel-copywriting-scope td.excel-editable-cell {
+    min-width: 120px;
+    max-width: 280px;
+    cursor: text;
+    white-space: pre-wrap;
+    word-break: break-word;
+    vertical-align: top;
+}
+
+.excel-copywriting-scope td.excel-editable-cell:focus {
+    outline: 2px solid #667eea;
+    outline-offset: -2px;
+    background-color: #fffef5;
+}
+
+.excel-copywriting-scope td.excel-cell-saving {
+    opacity: 0.65;
+}
+
+.excel-copywriting-scope td.excel-cell-saved {
+    background-color: #d4edda !important;
+    transition: background-color 0.4s ease;
+}
+
+/* 历史生成记录：摘要、知识库列宽 */
+.excel-copywriting-scope .history-col-summary,
+.excel-copywriting-scope .history-col-kb {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.excel-copywriting-scope .history-col-summary {
+    max-width: 9rem;
+    width: 9rem;
+}
+
+.excel-copywriting-scope .history-col-kb {
+    max-width: 7rem;
+    width: 7rem;
+}

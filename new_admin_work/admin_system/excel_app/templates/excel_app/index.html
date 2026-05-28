@@ -1,0 +1,1242 @@
+{% extends 'excel_app/base_embed.html' %}
+
+{% block excel_title %}文本产出{% endblock %}
+
+{% block excel_body %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header card-header-excel">
+                <h4 class="mb-0">📤 上传Excel文件</h4>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="uploadForm">
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label for="uploadClientSelect" class="form-label">选择客户 <span class="text-danger">*</span></label>
+                        {% if excel_clients %}
+                        <select name="client" id="uploadClientSelect" class="form-select" required>
+                            <option value="">请选择客户</option>
+                            {% for c in excel_clients %}
+                            <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                        {% else %}
+                        <p class="text-muted mb-0">暂无客户，请先在侧边栏「客户管理」中添加客户后再上传。</p>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="{{ form.file.id_for_label }}" class="form-label">选择Excel文件</label>
+                        <div class="upload-area" id="dropZone">
+                            <input type="file" name="file" id="{{ form.file.id_for_label }}" class="custom-file-input" accept=".xlsx,.xls" required>
+                            <div class="upload-text">
+                                <i class="bi bi-cloud-upload" style="font-size: 3rem; color: #667eea;"></i>
+                                <p class="mt-3">点击选择文件或拖拽文件到此处</p>
+                                <p class="text-muted small">支持 .xlsx 和 .xls 格式</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <button type="submit" class="btn btn-primary btn-lg" id="uploadBtn" {% if not excel_clients %}disabled{% endif %}>
+                            <i class="bi bi-upload"></i> 上传 Excel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mt-4" id="recentUploadsCard">
+            <div class="card-header card-header-excel d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h4 class="mb-0">📋 表格列表</h4>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <select id="uploadListClientFilter" class="form-select form-select-sm upload-list-client-filter" aria-label="按客户筛选">
+                        <option value="">全部客户</option>
+                        {% for c in excel_clients %}
+                        <option value="{{ c.id }}" {% if client_filter_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <span class="small text-white-50">点击条目在下方显示对应表格</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="recentUploadsTable">
+                        <thead>
+                            <tr>
+                                <th>客户</th>
+                                <th>文件名</th>
+                                <th>上传时间</th>
+                                <th>处理状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentUploadsBody">
+                            {% for upload in recent_uploads %}
+                            <tr class="recent-upload-row" data-upload-id="{{ upload.id }}" data-client-id="{{ upload.client_id|default:'' }}" role="button" tabindex="0" title="点击预览此表格">
+                                <td>{{ upload.client.name|default:"—" }}</td>
+                                <td>{{ upload.file.name|slice:"12:" }}</td>
+                                <td>{{ upload.uploaded_at|date:"Y-m-d H:i" }}</td>
+                                <td>
+                                    {% if upload.processed %}
+                                        <span class="status-badge status-success">已处理</span>
+                                    {% else %}
+                                        <span class="status-badge status-pending">待生文</span>
+                                    {% endif %}
+                                </td>
+                                <td class="recent-upload-actions">
+                                    {% if upload.processed %}
+                                        <a href="{% url 'excel_app:view_results' upload.id %}" class="btn btn-sm btn-info">查看结果</a>
+                                    {% else %}
+                                        <span class="text-muted small">—</span>
+                                    {% endif %}
+                                    <button type="button" class="btn btn-sm btn-danger" onclick="event.stopPropagation(); confirmDelete({{ upload.id }})">删除</button>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr id="recentUploadsEmpty">
+                                <td colspan="5" class="text-muted text-center py-3" id="recentUploadsEmptyText">{% if client_filter_id %}该客户暂无表格{% else %}暂无表格，请在上方上传 Excel 文件{% endif %}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-4" id="tableCard" style="display: none;">
+            <div class="card-header card-header-excel d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h4 class="mb-0">📊 表格数据</h4>
+                    <span class="badge bg-light text-dark" id="tableClientBadge" style="display: none;"></span>
+                </div>
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <button type="button" class="btn btn-outline-light btn-sm" onclick="openKnowledgePickModal()">
+                        <i class="bi bi-journal-text"></i> 选择知识库
+                        <span class="badge bg-light text-dark ms-1" id="knowledgePickCount" style="display: none;">0</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-light btn-sm" onclick="openTablePromptModal()">
+                        <i class="bi bi-chat-text"></i> 选择提示词
+                    </button>
+                    <button type="button" class="btn btn-light btn-sm" id="btnAddTableRow" onclick="addTableRow()">
+                        <i class="bi bi-plus-lg"></i> 添加一行
+                    </button>
+                    <button type="button" class="btn btn-success btn-sm" id="processBtn" onclick="startProcessing()">
+                        <i class="bi bi-gear"></i> 开始批量生文
+                    </button>
+                    <div class="form-check mb-0">
+                        <input type="checkbox" class="form-check-input" id="selectAllColumns" onchange="toggleSelectAll()">
+                        <label class="form-check-label" for="selectAllColumns">全选列</label>
+                    </div>
+                    <span class="badge bg-info" id="rowCountBadge">共 0 行数据</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">表格已保存到网站，可直接点击单元格编辑（失焦自动保存），或使用右侧操作删除行。</p>
+                <p class="small mb-3" id="selectedKnowledgeSummary"><span class="text-muted">知识库：未选择</span></p>
+                <p class="small mb-3" id="selectedPromptSummary"><span class="text-muted">提示词：未选择（可选）</span></p>
+
+                <div class="row g-3 align-items-start">
+                    <div class="col-12">
+                        <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
+                            <table class="table table-striped table-hover table-bordered" id="excelTable">
+                                <thead class="table-dark" id="tableHead">
+                                </thead>
+                                <tbody id="tableBody">
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-3 alert alert-info" id="selectedColumnsInfo" style="display: none;">
+                            <strong>已选择的列：</strong>
+                            <span id="selectedColumnsText"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<form id="deleteForm" method="post" action="{% url 'excel_app:delete_upload' 0 %}" style="display: none;">
+    {% csrf_token %}
+</form>
+
+<div id="currentUploadId" style="display: none;"></div>
+{% if highlight_upload_id %}
+<div id="highlightUploadId" style="display: none;">{{ highlight_upload_id }}</div>
+{% endif %}
+{% endblock %}
+
+{% block excel_modals %}
+<div class="modal fade" id="knowledgePickModal" tabindex="-1" aria-labelledby="knowledgePickModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="knowledgePickModalLabel">选择知识库</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <p class="small text-muted mb-0" id="knowledgeDocHint">勾选企业知识库与业务知识库文档，生文时将一并交给 DeepSeek。</p>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadKnowledgeDocuments()">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新
+                    </button>
+                </div>
+                <div id="knowledgeDocList" class="knowledge-doc-list knowledge-doc-list-modal"></div>
+                <p id="knowledgeDocEmpty" class="text-muted small mb-0 mt-2" style="display: none;"></p>
+            </div>
+            <div class="modal-footer">
+                <span class="small text-muted me-auto" id="knowledgePickModalSummary">未选择</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="tablePromptModal" tabindex="-1" aria-labelledby="tablePromptModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tablePromptModalLabel">选择提示词</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <p class="small text-muted mb-0">选择一条「原创」类型提示词作为生文的附加要求（可选）。可在「提示词管理」中维护。</p>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadTablePromptList()">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新
+                    </button>
+                </div>
+                <div id="tablePromptList" class="knowledge-doc-list knowledge-doc-list-modal"></div>
+                <p id="tablePromptEmpty" class="text-muted small mb-0 mt-2" style="display: none;"></p>
+            </div>
+            <div class="modal-footer">
+                <span class="small text-muted me-auto" id="tablePromptModalSummary">未选择</span>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearTablePromptSelection()">不选择</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block excel_scripts %}
+{% include 'excel_app/partials/kb_doc_list_helpers.html' %}
+<script>
+let currentUploadId = null;
+let excelData = {
+    headers: [],
+    rows: []
+};
+let selectedColumns = [];
+let selectedKnowledgeDocIds = [];
+let knowledgeDocCatalog = [];
+let selectedPromptId = null;
+let promptCatalog = [];
+
+function promptStorageKey() {
+    return 'excel_prompt_id_' + (currentUploadId || '');
+}
+
+function loadPromptSelectionFromStorage() {
+    try {
+        const raw = sessionStorage.getItem(promptStorageKey());
+        selectedPromptId = raw ? Number(raw) : null;
+        if (selectedPromptId && !Number.isFinite(selectedPromptId)) {
+            selectedPromptId = null;
+        }
+    } catch (err) {
+        selectedPromptId = null;
+    }
+}
+
+function savePromptSelectionToStorage() {
+    if (!currentUploadId) return;
+    if (selectedPromptId) {
+        sessionStorage.setItem(promptStorageKey(), String(selectedPromptId));
+    } else {
+        sessionStorage.removeItem(promptStorageKey());
+    }
+}
+
+function getSelectedPromptId() {
+    return selectedPromptId || null;
+}
+
+function updateSelectedPromptInfo() {
+    const item = promptCatalog.find(function(p) { return p.id === selectedPromptId; });
+    const name = item ? item.name : '';
+    const summaryEl = document.getElementById('selectedPromptSummary');
+    if (summaryEl) {
+        if (name) {
+            summaryEl.innerHTML = '<strong>提示词：</strong>' + escapeHtml(name);
+        } else {
+            summaryEl.innerHTML = '<span class="text-muted">提示词：未选择（可选）</span>';
+        }
+    }
+    const modalSummary = document.getElementById('tablePromptModalSummary');
+    if (modalSummary) {
+        modalSummary.textContent = name ? ('已选：' + name) : '未选择';
+    }
+}
+
+function selectTablePrompt(promptId) {
+    selectedPromptId = promptId ? Number(promptId) : null;
+    savePromptSelectionToStorage();
+    updateSelectedPromptInfo();
+    renderTablePromptList(promptCatalog);
+}
+
+function clearTablePromptSelection() {
+    selectTablePrompt(null);
+}
+
+async function loadTablePromptList() {
+    const listEl = document.getElementById('tablePromptList');
+    const emptyEl = document.getElementById('tablePromptEmpty');
+    if (listEl) listEl.innerHTML = '<div class="text-muted small">加载中…</div>';
+    try {
+        const res = await fetch(`${window.__EXCEL_BASE__}/api/prompts/?field_type=${encodeURIComponent('原创')}`);
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error(data.message || '加载失败');
+        promptCatalog = data.items || [];
+        if (selectedPromptId && !promptCatalog.some(function(p) { return p.id === selectedPromptId; })) {
+            selectTablePrompt(null);
+        }
+        renderTablePromptList(promptCatalog);
+    } catch (err) {
+        if (listEl) listEl.innerHTML = '';
+        if (emptyEl) {
+            emptyEl.style.display = 'block';
+            emptyEl.textContent = '加载失败：' + err.message;
+        }
+    }
+}
+
+function renderTablePromptList(items) {
+    const listEl = document.getElementById('tablePromptList');
+    const emptyEl = document.getElementById('tablePromptEmpty');
+    if (!listEl) return;
+
+    if (!items || !items.length) {
+        listEl.innerHTML = '';
+        if (emptyEl) {
+            emptyEl.style.display = 'block';
+            emptyEl.innerHTML = '暂无「原创」类型提示词，请先在「文案生成 → 提示词管理」中<a href="' + window.__EXCEL_BASE__ + '/prompts/">添加</a>。';
+        }
+        updateSelectedPromptInfo();
+        return;
+    }
+    if (emptyEl) emptyEl.style.display = 'none';
+    listEl.innerHTML = items.map(function(item) {
+        const checked = selectedPromptId === item.id ? 'checked' : '';
+        return `
+            <div class="form-check knowledge-doc-item">
+                <input class="form-check-input" type="radio" name="tablePromptPick" id="table-prompt-${item.id}" value="${item.id}" ${checked}
+                    onchange="selectTablePrompt(${item.id})">
+                <label class="form-check-label" for="table-prompt-${item.id}">
+                    <strong>${escapeHtml(item.name)}</strong>
+                    <div class="text-muted small text-break">${escapeHtml((item.content || '').slice(0, 120))}${(item.content || '').length > 120 ? '…' : ''}</div>
+                </label>
+            </div>`;
+    }).join('');
+    updateSelectedPromptInfo();
+}
+
+function openTablePromptModal() {
+    if (!currentUploadId) {
+        alert('请先打开表格');
+        return;
+    }
+    loadPromptSelectionFromStorage();
+    loadTablePromptList().then(function() {
+        const modalEl = document.getElementById('tablePromptModal');
+        if (modalEl) {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+    });
+}
+
+function fetchPromptCatalogForSummary() {
+    return fetch(`${window.__EXCEL_BASE__}/api/prompts/?field_type=${encodeURIComponent('原创')}`)
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.status === 'success') {
+                promptCatalog = data.items || [];
+                updateSelectedPromptInfo();
+            }
+        })
+        .catch(function() {});
+}
+
+function kbStorageKey() {
+    return 'excel_kb_docs_' + (currentUploadId || '');
+}
+
+function loadKbSelectionFromStorage() {
+    try {
+        const raw = sessionStorage.getItem(kbStorageKey());
+        selectedKnowledgeDocIds = raw ? JSON.parse(raw).map(Number).filter(Boolean) : [];
+    } catch (err) {
+        selectedKnowledgeDocIds = [];
+    }
+}
+
+function saveKbSelectionToStorage() {
+    if (!currentUploadId) return;
+    sessionStorage.setItem(kbStorageKey(), JSON.stringify(selectedKnowledgeDocIds));
+}
+
+function getSelectedKnowledgeDocIds() {
+    return selectedKnowledgeDocIds.slice();
+}
+
+function updateSelectedKnowledgeInfo() {
+    const names = selectedKnowledgeDocIds.map(function(id) {
+        const item = knowledgeDocCatalog.find(function(d) { return d.id === id; });
+        return item ? item.title : ('文档#' + id);
+    });
+    const count = selectedKnowledgeDocIds.length;
+    const countBadge = document.getElementById('knowledgePickCount');
+    if (countBadge) {
+        if (count > 0) {
+            countBadge.style.display = 'inline-block';
+            countBadge.textContent = String(count);
+        } else {
+            countBadge.style.display = 'none';
+        }
+    }
+    const summaryEl = document.getElementById('selectedKnowledgeSummary');
+    if (summaryEl) {
+        if (count > 0) {
+            summaryEl.innerHTML = '<strong>知识库：</strong>' + escapeHtml(names.join('、'));
+        } else {
+            summaryEl.innerHTML = '<span class="text-muted">知识库：未选择</span>';
+        }
+    }
+    const modalSummary = document.getElementById('knowledgePickModalSummary');
+    if (modalSummary) {
+        modalSummary.textContent = count > 0 ? ('已选 ' + count + ' 个：' + names.join('、')) : '未选择';
+    }
+}
+
+function openKnowledgePickModal() {
+    if (!currentUploadId) {
+        alert('请先打开表格');
+        return;
+    }
+    loadKnowledgeDocuments().then(function() {
+        const modalEl = document.getElementById('knowledgePickModal');
+        if (modalEl) {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+    });
+}
+
+function toggleKnowledgeDoc(docId, checked) {
+    docId = Number(docId);
+    if (checked) {
+        if (!selectedKnowledgeDocIds.includes(docId)) {
+            selectedKnowledgeDocIds.push(docId);
+        }
+    } else {
+        selectedKnowledgeDocIds = selectedKnowledgeDocIds.filter(function(x) { return x !== docId; });
+    }
+    saveKbSelectionToStorage();
+    updateSelectedKnowledgeInfo();
+}
+
+function renderKnowledgeDocList(items) {
+    const listEl = document.getElementById('knowledgeDocList');
+    const emptyEl = document.getElementById('knowledgeDocEmpty');
+    if (!listEl || !emptyEl) return;
+
+    knowledgeDocCatalog = items || [];
+    loadKbSelectionFromStorage();
+
+    const rendered = renderGroupedKnowledgeDocList(listEl, emptyEl, items, function(item) {
+        const checked = selectedKnowledgeDocIds.includes(item.id) ? 'checked' : '';
+        return `
+            <div class="form-check knowledge-doc-item">
+                <input class="form-check-input knowledge-doc-checkbox" type="checkbox"
+                    id="kb-doc-${item.id}" value="${item.id}" ${checked}
+                    onchange="toggleKnowledgeDoc(${item.id}, this.checked)">
+                <label class="form-check-label" for="kb-doc-${item.id}">
+                    ${escapeHtml(item.title)}
+                    <span class="badge bg-light text-dark ms-1">${escapeHtml(item.document_category || '')}</span>
+                    <span class="text-muted small">（${escapeHtml(item.uploaded_at || '')}）</span>
+                </label>
+            </div>
+        `;
+    });
+    if (!rendered) {
+        emptyEl.textContent = '暂无文档，请先在「客户管理」中为该客户上传知识库。';
+    }
+    updateSelectedKnowledgeInfo();
+}
+
+async function loadKnowledgeDocuments() {
+    if (!currentUploadId) return;
+    const listEl = document.getElementById('knowledgeDocList');
+    const hintEl = document.getElementById('knowledgeDocHint');
+    if (listEl) listEl.innerHTML = '<div class="text-muted small">加载文档列表…</div>';
+
+    try {
+        const res = await fetch(`${window.__EXCEL_BASE__}/api/upload/${currentUploadId}/documents/`);
+        const data = await res.json();
+        if (data.status !== 'success') {
+            throw new Error(data.message || '加载失败');
+        }
+        if (hintEl) {
+            const clientName = data.client_name || '';
+            hintEl.textContent = clientName
+                ? `当前表格客户：${clientName}。勾选下方文档作为生文参考（可选）。`
+                : '勾选已上传文档作为生文参考（可选）。';
+        }
+        renderKnowledgeDocList(data.items || []);
+    } catch (err) {
+        if (listEl) listEl.innerHTML = '';
+        const emptyEl = document.getElementById('knowledgeDocEmpty');
+        if (emptyEl) {
+            emptyEl.style.display = 'block';
+            emptyEl.textContent = '加载文档列表失败：' + err.message;
+        }
+    }
+}
+
+function escapeHtml(text) {
+    if (text === null || text === undefined) return '';
+    const div = document.createElement('div');
+    div.textContent = String(text);
+    return div.innerHTML;
+}
+
+function normalizeRowEntry(entry, fallbackOrder) {
+    if (entry && typeof entry === 'object' && entry.data !== undefined) {
+        return {
+            id: entry.id,
+            row_order: entry.row_order != null ? entry.row_order : fallbackOrder,
+            data: entry.data || {},
+            article_status: entry.article_status || 'pending',
+            deepseek_article_id: entry.deepseek_article_id || null,
+            download_url: entry.download_url || '',
+        };
+    }
+    return { id: null, row_order: fallbackOrder, data: entry || {}, article_status: 'pending', deepseek_article_id: null, download_url: '' };
+}
+
+function getRowDataObject(rowIndex) {
+    return normalizeRowEntry(excelData.rows[rowIndex], rowIndex + 1).data;
+}
+
+function getFilteredRowData(rowIndex) {
+    const rowData = getRowDataObject(rowIndex);
+    const filteredData = {};
+    selectedColumns.forEach(function(col) {
+        if (rowData[col] !== undefined) {
+            filteredData[col] = rowData[col];
+        }
+    });
+    return filteredData;
+}
+
+function escapeAttr(text) {
+    return String(text == null ? '' : text)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;');
+}
+
+async function refreshTableFromServer() {
+    if (!currentUploadId) return;
+    const res = await fetch(`${window.__EXCEL_BASE__}/api/upload/${currentUploadId}/preview/`);
+    const payload = await res.json();
+    if (payload.status === 'success' && payload.data) {
+        displayExcelData(payload.data);
+    }
+}
+
+async function saveCellEdit(rowId, header, value, tdEl) {
+    if (!currentUploadId || !rowId) return;
+    tdEl.classList.add('excel-cell-saving');
+    try {
+        const res = await fetch(`${window.__EXCEL_BASE__}/api/upload/${currentUploadId}/rows/${rowId}/`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({ header: header, value: value })
+        });
+        const data = await res.json();
+        if (data.status !== 'success') {
+            alert('保存失败：' + (data.message || '未知错误'));
+            await refreshTableFromServer();
+            return;
+        }
+        const idx = excelData.rows.findIndex(function(r) {
+            return normalizeRowEntry(r).id === rowId;
+        });
+        if (idx >= 0) {
+            excelData.rows[idx] = data.row;
+        }
+        tdEl.classList.add('excel-cell-saved');
+        setTimeout(function() { tdEl.classList.remove('excel-cell-saved'); }, 800);
+    } catch (err) {
+        alert('保存失败：' + err.message);
+        await refreshTableFromServer();
+    } finally {
+        tdEl.classList.remove('excel-cell-saving');
+    }
+}
+
+function wireEditableCell(td) {
+    td.addEventListener('focus', function() {
+        td.dataset.originalValue = td.textContent;
+    });
+    td.addEventListener('blur', function() {
+        const rowId = parseInt(td.dataset.rowId, 10);
+        const header = td.dataset.header;
+        const value = td.textContent.trim();
+        if (td.dataset.originalValue === value) return;
+        saveCellEdit(rowId, header, value, td);
+    });
+    td.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Enter' && !ev.shiftKey) {
+            ev.preventDefault();
+            td.blur();
+        }
+    });
+}
+
+async function deleteTableRow(rowId) {
+    if (!currentUploadId || !rowId) return;
+    if (!confirm('确定删除这一行吗？删除后不可恢复。')) return;
+    try {
+        const res = await fetch(`${window.__EXCEL_BASE__}/api/upload/${currentUploadId}/rows/${rowId}/delete/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCookie('csrftoken') }
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            displayExcelData(data.data);
+        } else {
+            alert('删除失败：' + (data.message || '未知错误'));
+        }
+    } catch (err) {
+        alert('删除失败：' + err.message);
+    }
+}
+
+async function addTableRow() {
+    if (!currentUploadId) {
+        alert('请先上传 Excel 文件');
+        return;
+    }
+    const btn = document.getElementById('btnAddTableRow');
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch(`${window.__EXCEL_BASE__}/api/upload/${currentUploadId}/rows/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: '{}'
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            displayExcelData(data.data);
+        } else {
+            alert('添加失败：' + (data.message || '未知错误'));
+        }
+    } catch (err) {
+        alert('添加失败：' + err.message);
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function highlightRecentUploadRow(uploadId) {
+    document.querySelectorAll('.recent-upload-row').forEach(function(row) {
+        row.classList.toggle('table-active', row.dataset.uploadId === String(uploadId));
+    });
+}
+
+function activateUploadPreview(payload) {
+    const uploadId = payload.upload_id;
+    const tableData = payload.data || payload;
+
+    currentUploadId = uploadId;
+    document.getElementById('currentUploadId').textContent = uploadId;
+
+    const clientBadge = document.getElementById('tableClientBadge');
+    if (clientBadge) {
+        const clientName = payload.client_name || '';
+        if (clientName) {
+            clientBadge.textContent = '客户：' + clientName;
+            clientBadge.style.display = 'inline-block';
+        } else {
+            clientBadge.style.display = 'none';
+        }
+    }
+
+    displayExcelData(tableData);
+    highlightRecentUploadRow(uploadId);
+    loadKbSelectionFromStorage();
+    loadPromptSelectionFromStorage();
+    updateSelectedKnowledgeInfo();
+    fetchPromptCatalogForSummary();
+
+    const tableCard = document.getElementById('tableCard');
+    if (tableCard) {
+        tableCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+function stripExcelFilePrefix(name) {
+    return String(name || '').replace(/^excel_files\//, '');
+}
+
+function buildRecentUploadRowHtml(item) {
+    const uploadId = item.upload_id;
+    const clientName = escapeHtml(item.client_name || '—');
+    const fileName = escapeHtml(stripExcelFilePrefix(item.file_name || '表格'));
+    const uploadedAt = escapeHtml(item.uploaded_at || '');
+    const processed = !!item.processed;
+    const statusHtml = processed
+        ? '<span class="status-badge status-success">已处理</span>'
+        : '<span class="status-badge status-pending">待生文</span>';
+    const resultsHtml = processed
+        ? `<a href="${window.__EXCEL_BASE__}/results/${uploadId}/" class="btn btn-sm btn-info">查看结果</a>`
+        : '<span class="text-muted small">—</span>';
+    return `
+        <tr class="recent-upload-row" data-upload-id="${uploadId}" data-client-id="${item.client_id || ''}" role="button" tabindex="0" title="点击预览此表格">
+            <td>${clientName}</td>
+            <td>${fileName}</td>
+            <td>${uploadedAt}</td>
+            <td>${statusHtml}</td>
+            <td class="recent-upload-actions">
+                ${resultsHtml}
+                <button type="button" class="btn btn-sm btn-danger" onclick="event.stopPropagation(); confirmDelete(${uploadId})">删除</button>
+            </td>
+        </tr>
+    `;
+}
+
+function getUploadListClientFilter() {
+    const el = document.getElementById('uploadListClientFilter');
+    return el ? el.value : '';
+}
+
+function wireUploadListClientFilter() {
+    const el = document.getElementById('uploadListClientFilter');
+    if (!el) return;
+    el.addEventListener('change', function() {
+        const url = new URL(window.location.href);
+        if (el.value) {
+            url.searchParams.set('client_id', el.value);
+        } else {
+            url.searchParams.delete('client_id');
+        }
+        window.location.href = url.toString();
+    });
+}
+
+function prependRecentUploadRow(item) {
+    const filterValue = getUploadListClientFilter();
+    if (filterValue && String(item.client_id || '') !== String(filterValue)) {
+        return;
+    }
+    const tbody = document.getElementById('recentUploadsBody');
+    if (!tbody) return;
+    const emptyRow = document.getElementById('recentUploadsEmpty');
+    if (emptyRow) emptyRow.remove();
+    tbody.insertAdjacentHTML('afterbegin', buildRecentUploadRowHtml(item));
+    const newRow = tbody.querySelector(`.recent-upload-row[data-upload-id="${item.upload_id}"]`);
+    if (newRow) wireRecentUploadRow(newRow);
+}
+
+function resetUploadFormUi() {
+    const form = document.getElementById('uploadForm');
+    if (form) form.reset();
+    const uploadText = document.querySelector('.upload-text');
+    if (uploadText) {
+        uploadText.innerHTML = `
+            <i class="bi bi-cloud-upload" style="font-size: 3rem; color: #667eea;"></i>
+            <p class="mt-3">点击选择文件或拖拽文件到此处</p>
+            <p class="text-muted small">支持 .xlsx 和 .xls 格式</p>
+        `;
+    }
+    const uploadBtn = document.getElementById('uploadBtn');
+    if (uploadBtn) {
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = '<i class="bi bi-upload"></i> 上传 Excel';
+    }
+}
+
+async function loadRecentUpload(uploadId) {
+    if (!uploadId) return;
+    const row = document.querySelector(`.recent-upload-row[data-upload-id="${uploadId}"]`);
+    if (row) row.classList.add('table-active');
+    try {
+        const res = await fetch(`${window.__EXCEL_BASE__}/api/upload/${uploadId}/preview/`);
+        const payload = await res.json();
+        if (payload.status === 'success') {
+            activateUploadPreview(payload);
+        } else {
+            alert('加载失败：' + (payload.message || '未知错误'));
+            if (row && String(currentUploadId) !== String(uploadId)) {
+                row.classList.remove('table-active');
+            }
+        }
+    } catch (err) {
+        console.error(err);
+        alert('网络错误，无法加载表格');
+        if (row && String(currentUploadId) !== String(uploadId)) {
+            row.classList.remove('table-active');
+        }
+    }
+}
+
+function wireRecentUploadRow(row) {
+    row.addEventListener('click', function(e) {
+        if (e.target.closest('.recent-upload-actions')) return;
+        loadRecentUpload(row.dataset.uploadId);
+    });
+    row.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            loadRecentUpload(row.dataset.uploadId);
+        }
+    });
+}
+
+function wireRecentUploadRows() {
+    document.querySelectorAll('.recent-upload-row').forEach(wireRecentUploadRow);
+}
+
+function renderDeepSeekResult(slot, data) {
+    if (!slot) return;
+    slot.innerHTML = '';
+    if (data.download_url) {
+        const a = document.createElement('a');
+        a.href = data.download_url;
+        a.className = 'btn btn-sm btn-outline-primary';
+        a.textContent = '下载 Word';
+        a.download = data.filename || '';
+        slot.appendChild(a);
+    }
+    if (data.article_preview) {
+        const span = document.createElement('span');
+        span.className = 'small text-muted ms-1';
+        span.textContent = data.article_preview.length > 60 ? data.article_preview.slice(0, 60) + '…' : data.article_preview;
+        span.title = data.article_preview;
+        slot.appendChild(span);
+    }
+}
+
+function articleStatusBadgeHtml(status) {
+    if (status === 'generated') {
+        return '<span class="row-article-badge row-article-generated">已生文</span>';
+    }
+    if (status === 'deleted') {
+        return '<span class="row-article-badge row-article-deleted">已删除</span>';
+    }
+    return '<span class="row-article-badge row-article-pending">未生文</span>';
+}
+
+function updateRowArticleStatus(rowIndex, status, options) {
+    const tr = document.querySelector('tr[data-row-index="' + rowIndex + '"]');
+    if (!tr) return;
+    const badgeEl = tr.querySelector('.row-article-status-cell');
+    if (badgeEl) badgeEl.innerHTML = articleStatusBadgeHtml(status);
+    if (options && options.deepseek_article_id) {
+        tr.dataset.deepseekArticleId = String(options.deepseek_article_id);
+    }
+}
+
+function generateDeepSeekArticle(rowIndex) {
+    if (!currentUploadId) {
+        alert('请先上传 Excel 文件');
+        return;
+    }
+    if (selectedColumns.length === 0) {
+        alert('请至少选择一列');
+        return;
+    }
+    const filteredData = getFilteredRowData(rowIndex);
+    const dsBtn = document.querySelector('tr[data-row-index="' + rowIndex + '"] .generate-row-btn');
+    const resultSlot = document.querySelector('tr[data-row-index="' + rowIndex + '"] .generate-result-slot');
+    if (resultSlot) resultSlot.innerHTML = '';
+    if (dsBtn) {
+        dsBtn.disabled = true;
+        dsBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 生成中…';
+    }
+    fetch(`${window.__EXCEL_BASE__}/deepseek/generate/` + currentUploadId + '/' + rowIndex + '/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({
+            row_data: filteredData,
+            selected_columns: selectedColumns,
+            document_ids: getSelectedKnowledgeDocIds(),
+            prompt_id: getSelectedPromptId()
+        })
+    })
+    .then(r => r.json())
+    .then(function(data) {
+        if (data.status === 'success') {
+            if (dsBtn) {
+                dsBtn.innerHTML = '<i class="bi bi-check-circle"></i> 已完成';
+                dsBtn.classList.remove('btn-success');
+                dsBtn.classList.add('btn-primary');
+                dsBtn.disabled = false;
+            }
+            renderDeepSeekResult(resultSlot, data);
+            updateRowArticleStatus(rowIndex, data.article_status || 'generated', {
+                deepseek_article_id: data.deepseek_article_id
+            });
+        } else {
+            alert('生文失败：' + (data.message || '未知错误'));
+            if (dsBtn) {
+                dsBtn.innerHTML = '<i class="bi bi-stars"></i> 生文';
+                dsBtn.disabled = false;
+            }
+        }
+    })
+    .catch(function(err) {
+        alert('网络错误：' + err.message);
+        if (dsBtn) {
+            dsBtn.innerHTML = '<i class="bi bi-stars"></i> 生文';
+            dsBtn.disabled = false;
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    wireRecentUploadRows();
+    wireUploadListClientFilter();
+
+    const highlightEl = document.getElementById('highlightUploadId');
+    if (highlightEl && highlightEl.textContent.trim()) {
+        highlightRecentUploadRow(highlightEl.textContent.trim());
+    }
+});
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('{{ form.file.id_for_label }}');
+
+dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+});
+
+dropZone.addEventListener('dragleave', () => {
+    dropZone.classList.remove('dragover');
+});
+
+dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        fileInput.files = files;
+        updateUploadText(files[0].name);
+    }
+});
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        updateUploadText(e.target.files[0].name);
+    }
+});
+
+function updateUploadText(fileName) {
+    const uploadText = document.querySelector('.upload-text');
+    uploadText.innerHTML = `
+        <i class="bi bi-file-earmark-excel" style="font-size: 3rem; color: #28a745;"></i>
+        <p class="mt-3"><strong>${fileName}</strong></p>
+        <p class="text-muted small">点击更换文件</p>
+    `;
+}
+
+document.getElementById('uploadForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const clientSelect = document.getElementById('uploadClientSelect');
+    if (clientSelect && !clientSelect.value) {
+        alert('请先选择客户');
+        clientSelect.focus();
+        return;
+    }
+    
+    const formData = new FormData(this);
+    const uploadBtn = document.getElementById('uploadBtn');
+    
+    uploadBtn.disabled = true;
+    uploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 上传中...';
+    
+    fetch(`${window.__EXCEL_BASE__}/upload/`, {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status === 'success') {
+            resetUploadFormUi();
+            prependRecentUploadRow({
+                upload_id: data.upload_id,
+                file_name: data.file_name,
+                client_id: data.client_id,
+                client_name: data.client_name,
+                uploaded_at: data.uploaded_at,
+                processed: data.processed
+            });
+            loadRecentUpload(data.upload_id);
+        } else {
+            alert('上传失败: ' + data.message);
+            uploadBtn.disabled = false;
+            uploadBtn.innerHTML = '<i class="bi bi-upload"></i> 上传 Excel';
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('上传失败，请重试');
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = '<i class="bi bi-upload"></i> 上传 Excel';
+    });
+});
+
+function displayExcelData(data) {
+    excelData = {
+        headers: data.headers || [],
+        rows: (data.rows || []).map(function(row, idx) {
+            return normalizeRowEntry(row, idx + 1);
+        })
+    };
+    
+    const tableHead = document.getElementById('tableHead');
+    const tableBody = document.getElementById('tableBody');
+    const tableCard = document.getElementById('tableCard');
+    const rowCountBadge = document.getElementById('rowCountBadge');
+    
+    tableHead.innerHTML = '';
+    tableBody.innerHTML = '';
+    
+    const headerRow = document.createElement('tr');
+    
+    const rowNumTh = document.createElement('th');
+    rowNumTh.textContent = '行号';
+    rowNumTh.style.width = '80px';
+    headerRow.appendChild(rowNumTh);
+
+    const statusTh = document.createElement('th');
+    statusTh.textContent = '生文状态';
+    statusTh.style.width = '90px';
+    headerRow.appendChild(statusTh);
+    
+    selectedColumns = [];
+
+    const selectAll = document.getElementById('selectAllColumns');
+    if (selectAll) selectAll.checked = false;
+    
+    excelData.headers.forEach((header, index) => {
+        const th = document.createElement('th');
+        th.innerHTML = `
+            <div class="d-flex align-items-center justify-content-center gap-2">
+                <input type="checkbox" 
+                       class="column-checkbox" 
+                       id="col-${index}" 
+                       onchange="updateSelectedColumns()"
+                       data-header="${escapeAttr(header)}">
+                <span>${escapeHtml(header)}</span>
+            </div>
+        `;
+        headerRow.appendChild(th);
+    });
+    
+    const actionTh = document.createElement('th');
+    actionTh.textContent = '操作';
+    actionTh.style.width = '220px';
+    headerRow.appendChild(actionTh);
+    
+    tableHead.appendChild(headerRow);
+    
+    excelData.rows.forEach((rowEntry, index) => {
+        const row = normalizeRowEntry(rowEntry, index + 1);
+        const tr = document.createElement('tr');
+        tr.setAttribute('data-row-index', index);
+        if (row.id) tr.setAttribute('data-row-id', row.id);
+        if (row.deepseek_article_id) tr.dataset.deepseekArticleId = String(row.deepseek_article_id);
+        
+        const rowNumTd = document.createElement('td');
+        rowNumTd.innerHTML = `<strong>${row.row_order != null ? row.row_order : index + 1}</strong>`;
+        rowNumTd.style.textAlign = 'center';
+        tr.appendChild(rowNumTd);
+
+        const statusTd = document.createElement('td');
+        statusTd.className = 'row-article-status-cell text-center';
+        statusTd.innerHTML = articleStatusBadgeHtml(row.article_status || 'pending');
+        tr.appendChild(statusTd);
+        
+        excelData.headers.forEach(header => {
+            const td = document.createElement('td');
+            td.className = 'excel-editable-cell';
+            td.contentEditable = 'true';
+            td.setAttribute('role', 'textbox');
+            td.setAttribute('spellcheck', 'false');
+            if (row.id) td.dataset.rowId = String(row.id);
+            td.dataset.header = header;
+            td.textContent = row.data[header] !== undefined && row.data[header] !== null ? String(row.data[header]) : '';
+            wireEditableCell(td);
+            tr.appendChild(td);
+        });
+        
+        const actionTd = document.createElement('td');
+        actionTd.style.textAlign = 'center';
+        const deleteBtn = row.id
+            ? `<button type="button" class="btn btn-outline-danger btn-sm" onclick="deleteTableRow(${row.id})" title="删除此行"><i class="bi bi-trash"></i></button>`
+            : '';
+        actionTd.innerHTML = `
+            <div class="d-flex flex-wrap align-items-center justify-content-center gap-1">
+            ${deleteBtn}
+            <button type="button" 
+                    class="btn btn-success btn-sm generate-row-btn" 
+                    data-row-index="${index}"
+                    onclick="generateDeepSeekArticle(${index})">
+                <i class="bi bi-stars"></i> 生文
+            </button>
+            <span class="generate-result-slot text-start" style="max-width: 18rem;"></span>
+            </div>
+        `;
+        tr.appendChild(actionTd);
+
+        const resultSlot = tr.querySelector('.generate-result-slot');
+        if (row.article_status === 'generated' && row.download_url && resultSlot) {
+            renderDeepSeekResult(resultSlot, { download_url: row.download_url });
+        }
+        
+        tableBody.appendChild(tr);
+    });
+    
+    rowCountBadge.textContent = `共 ${excelData.rows.length} 行数据`;
+    tableCard.style.display = 'block';
+    
+    updateSelectedColumnsInfo();
+}
+
+function toggleSelectAll() {
+    const checkboxes = document.querySelectorAll('.column-checkbox');
+    const selectAll = document.getElementById('selectAllColumns');
+    
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = selectAll.checked;
+    });
+    
+    updateSelectedColumns();
+}
+
+function updateSelectedColumns() {
+    const checkboxes = document.querySelectorAll('.column-checkbox:checked');
+    selectedColumns = Array.from(checkboxes).map(cb => cb.getAttribute('data-header'));
+    
+    updateSelectedColumnsInfo();
+}
+
+function updateSelectedColumnsInfo() {
+    const infoDiv = document.getElementById('selectedColumnsInfo');
+    const textSpan = document.getElementById('selectedColumnsText');
+    
+    if (selectedColumns.length > 0) {
+        infoDiv.style.display = 'block';
+        textSpan.textContent = selectedColumns.join(', ');
+    } else {
+        infoDiv.style.display = 'none';
+    }
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function startProcessing() {
+    if (!currentUploadId) {
+        alert('请先上传Excel文件');
+        return;
+    }
+    if (selectedColumns.length === 0) {
+        alert('请至少选择一列');
+        return;
+    }
+
+    const processBtn = document.getElementById('processBtn');
+    if (processBtn) {
+        processBtn.disabled = true;
+        processBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 生文中…';
+    }
+
+    fetch(`${window.__EXCEL_BASE__}/process/${currentUploadId}/start/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({
+            selected_columns: selectedColumns,
+            document_ids: getSelectedKnowledgeDocIds(),
+            prompt_id: getSelectedPromptId()
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status === 'success') {
+            alert(data.message || '批量生文完成');
+            if (data.redirect_url) {
+                window.location.href = data.redirect_url;
+            }
+        } else {
+            alert('生文失败：' + (data.message || '未知错误'));
+            if (processBtn) {
+                processBtn.disabled = false;
+                processBtn.innerHTML = '<i class="bi bi-gear"></i> 开始批量生文';
+            }
+        }
+    })
+    .catch(error => {
+        console.error(error);
+        alert('网络或服务器错误');
+        if (processBtn) {
+            processBtn.disabled = false;
+            processBtn.innerHTML = '<i class="bi bi-gear"></i> 开始批量生文';
+        }
+    });
+}
+
+function confirmDelete(uploadId) {
+    if (confirm('确定要删除这个文件及其所有生成的文章吗？')) {
+        const deleteForm = document.getElementById('deleteForm');
+        deleteForm.action = `${window.__EXCEL_BASE__}/delete/${uploadId}/`;
+        deleteForm.submit();
+    }
+}
+
+</script>
+{% endblock %}

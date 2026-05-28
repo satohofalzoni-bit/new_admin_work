@@ -1,0 +1,261 @@
+{% extends "core/base_app.html" %}
+{% load static %}
+{% block title %}发布列表 - 媒体发布{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'core/css/media_publish.css' %}">
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+    <div>
+        {% include 'core/partials/media_publish_subnav.html' with page_title='发布列表' %}
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'media_publish_cost' %}" class="btn btn-outline-secondary btn-sm">费用总览</a>
+    </div>
+</div>
+
+{% include 'core/partials/messages.html' %}
+
+<form method="get" class="d-flex align-items-end gap-2 flex-wrap mb-3">
+    <div>
+        <label for="mpClientFilter" class="form-label small mb-1">客户筛选</label>
+        <select name="client_id" id="mpClientFilter" class="form-select form-select-sm" style="min-width:10rem;">
+            <option value="">全部客户</option>
+            {% for c in clients %}
+            <option value="{{ c.id }}" {% if client_filter_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button type="submit" class="btn btn-outline-primary btn-sm">筛选</button>
+</form>
+
+<p class="small text-muted mb-3">反链检测：服务运行期间每 <strong>6 小时</strong>自动检测一次（启动后立即执行首轮）；也可在表格中手动点击「检测」。</p>
+
+<div class="table-responsive">
+    <table class="table table-striped table-hover w-100 align-middle">
+        <thead>
+            <tr>
+                <th>客户名称</th>
+                <th>发布日期</th>
+                <th>发布媒体</th>
+                <th class="text-end">价格</th>
+                <th>反链</th>
+                <th>备注</th>
+                <th>检测</th>
+                <th>检测时间</th>
+                <th class="text-end" style="min-width:9rem;">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in records %}
+            <tr>
+                <td>{{ r.client.name }}</td>
+                <td class="text-nowrap">{{ r.publish_date|date:"Y-m-d" }}</td>
+                <td>{{ r.publish_media }}</td>
+                <td class="text-end text-nowrap">¥ {{ r.price|floatformat:2 }}</td>
+                <td style="max-width:12rem;">
+                    {% if r.backlink %}
+                    <a href="{{ r.backlink }}" target="_blank" rel="noopener" class="mp-backlink-link">{{ r.backlink|truncatechars:40 }}</a>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td style="max-width:10rem;">
+                    {% if r.remark %}
+                    <span class="small" title="{{ r.remark }}">{{ r.remark|truncatechars:24 }}</span>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="d-flex flex-column gap-1 align-items-start">
+                        {% if r.check_status == 'ok' %}
+                        <span class="badge rounded-pill mp-check-badge-ok">{{ r.get_check_status_display }}</span>
+                        {% elif r.check_status == 'fail' %}
+                        <span class="badge rounded-pill mp-check-badge-fail" title="{{ r.check_message }}">{{ r.get_check_status_display }}</span>
+                        {% else %}
+                        <span class="badge rounded-pill mp-check-badge-unchecked">{{ r.get_check_status_display }}</span>
+                        {% endif %}
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="check">
+                            <input type="hidden" name="record_id" value="{{ r.id }}">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:0.75rem;">检测</button>
+                        </form>
+                    </div>
+                </td>
+                <td class="text-nowrap small text-muted">
+                    {% if r.checked_at %}{{ r.checked_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}
+                </td>
+                <td class="text-end text-nowrap">
+                    <div class="d-inline-flex gap-1">
+                        <button type="button" class="btn btn-outline-primary btn-sm btn-edit-mp"
+                                data-record-id="{{ r.id }}"
+                                data-client-id="{{ r.client_id }}"
+                                data-publish-date="{{ r.publish_date|date:'Y-m-d' }}"
+                                data-publish-media="{{ r.publish_media|escapejs }}"
+                                data-price="{{ r.price }}"
+                                data-backlink="{{ r.backlink|escapejs }}"
+                                data-remark="{{ r.remark|escapejs }}">编辑</button>
+                        <form method="post" class="d-inline" onsubmit="return confirm('确定删除该发布记录？');">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="record_id" value="{{ r.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">删除</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="9" class="text-center text-muted py-4">暂无发布记录，请点击「新增发布」添加。</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="d-flex justify-content-start mt-3 mb-2">
+    <button type="button" class="btn btn-primary btn-sm" onclick="openModal('addMediaPublishModal')">新增发布</button>
+</div>
+
+{% include 'core/pagination.html' with page_obj=page_obj pagination_qs=pagination_qs %}
+{% endblock %}
+
+{% block body_modals %}
+<div id="addMediaPublishModal" class="app-modal-overlay mp-publish-modal" role="dialog" aria-modal="true" aria-labelledby="addMediaPublishModalTitle">
+    <div class="app-modal-panel mp-publish-modal-panel" onclick="event.stopPropagation();">
+        <div class="app-modal-header">
+            <h3 id="addMediaPublishModalTitle" class="fs-6 mb-0">新增发布</h3>
+            <button type="button" class="app-modal-close" onclick="closeModal('addMediaPublishModal')" aria-label="关闭">&times;</button>
+        </div>
+        <div class="app-modal-body">
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add">
+                <div class="app-modal-form-group">
+                    <label for="{{ add_form.client.id_for_label }}">客户名称</label>
+                    {{ add_form.client }}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ add_form.publish_date.id_for_label }}">发布日期</label>
+                    {{ add_form.publish_date }}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ add_form.publish_media.id_for_label }}">发布媒体</label>
+                    {{ add_form.publish_media }}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ add_form.price.id_for_label }}">价格</label>
+                    {{ add_form.price }}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ add_form.backlink.id_for_label }}">反链</label>
+                    {{ add_form.backlink }}
+                </div>
+                <div class="app-modal-form-group mb-0">
+                    <label for="{{ add_form.remark.id_for_label }}">备注</label>
+                    {{ add_form.remark }}
+                </div>
+                <div class="app-modal-actions">
+                    <button type="button" class="btn btn-outline-secondary" onclick="closeModal('addMediaPublishModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="editMediaPublishModal" class="app-modal-overlay mp-publish-modal" role="dialog" aria-modal="true" aria-labelledby="editMediaPublishModalTitle">
+    <div class="app-modal-panel mp-publish-modal-panel" onclick="event.stopPropagation();">
+        <div class="app-modal-header">
+            <h3 id="editMediaPublishModalTitle" class="fs-6 mb-0">编辑发布</h3>
+            <button type="button" class="app-modal-close" onclick="closeModal('editMediaPublishModal')" aria-label="关闭">&times;</button>
+        </div>
+        <div class="app-modal-body">
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="edit">
+                <input type="hidden" name="record_id" id="edit_mp_record_id" value="{% if edit_obj %}{{ edit_obj.id }}{% endif %}">
+                <div class="app-modal-form-group">
+                    <label for="{{ edit_form.client.id_for_label }}">客户名称</label>
+                    {{ edit_form.client }}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ edit_form.publish_date.id_for_label }}">发布日期</label>
+                    {{ edit_form.publish_date }}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ edit_form.publish_media.id_for_label }}">发布媒体</label>
+                    {{ edit_form.publish_media }}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ edit_form.price.id_for_label }}">价格</label>
+                    {{ edit_form.price }}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ edit_form.backlink.id_for_label }}">反链</label>
+                    {{ edit_form.backlink }}
+                </div>
+                <div class="app-modal-form-group mb-0">
+                    <label for="{{ edit_form.remark.id_for_label }}">备注</label>
+                    {{ edit_form.remark }}
+                </div>
+                <div class="app-modal-actions">
+                    <button type="button" class="btn btn-outline-secondary" onclick="closeModal('editMediaPublishModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.add('is-open');
+}
+function closeModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.remove('is-open');
+}
+function openEditMediaPublishModal(data) {
+    document.getElementById('edit_mp_record_id').value = data.recordId || '';
+    var root = document.getElementById('editMediaPublishModal');
+    if (!root) return;
+    var clientEl = root.querySelector('[name="edit-client"]');
+    var dateEl = root.querySelector('[name="edit-publish_date"]');
+    var mediaEl = root.querySelector('[name="edit-publish_media"]');
+    var priceEl = root.querySelector('[name="edit-price"]');
+    var backlinkEl = root.querySelector('[name="edit-backlink"]');
+    var remarkEl = root.querySelector('[name="edit-remark"]');
+    if (clientEl) clientEl.value = data.clientId || '';
+    if (dateEl) dateEl.value = data.publishDate || '';
+    if (mediaEl) mediaEl.value = data.publishMedia || '';
+    if (priceEl) priceEl.value = data.price || '';
+    if (backlinkEl) backlinkEl.value = data.backlink || '';
+    if (remarkEl) remarkEl.value = data.remark || '';
+    openModal('editMediaPublishModal');
+}
+document.querySelectorAll('.btn-edit-mp').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        openEditMediaPublishModal({
+            recordId: btn.getAttribute('data-record-id'),
+            clientId: btn.getAttribute('data-client-id'),
+            publishDate: btn.getAttribute('data-publish-date'),
+            publishMedia: btn.getAttribute('data-publish-media'),
+            price: btn.getAttribute('data-price'),
+            backlink: btn.getAttribute('data-backlink'),
+            remark: btn.getAttribute('data-remark')
+        });
+    });
+});
+document.querySelectorAll('.app-modal-overlay').forEach(function(overlay) {
+    overlay.addEventListener('click', function() { closeModal(overlay.id); });
+});
+{% if open_add_modal %}openModal('addMediaPublishModal');{% endif %}
+{% if open_edit_modal %}openModal('editMediaPublishModal');{% endif %}
+</script>
+{% endblock %}

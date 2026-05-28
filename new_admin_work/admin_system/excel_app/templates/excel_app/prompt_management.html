@@ -1,0 +1,310 @@
+{% extends 'excel_app/base_embed.html' %}
+
+{% block excel_title %}提示词管理{% endblock %}
+
+{% block excel_body %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header card-header-excel d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h4 class="mb-0">📝 提示词管理</h4>
+                <button type="button" class="btn btn-light btn-sm" id="btnAddPrompt">+ 新建提示词</button>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-4">在此维护文案生成使用的提示词。每条提示词需指定<strong>字段类型</strong>（原创 / 仿写），分别用于「文本产出」与「仿写文案」。</p>
+
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover mb-0" id="promptTable">
+                        <thead>
+                            <tr>
+                                <th style="width: 180px;">名称</th>
+                                <th style="width: 90px;">字段类型</th>
+                                <th>提示词内容</th>
+                                <th style="width: 140px;">更新时间</th>
+                                <th style="width: 140px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="promptTableBody">
+                            {% for prompt in prompts %}
+                            <tr data-prompt-id="{{ prompt.id }}" data-field-type="{{ prompt.field_type }}">
+                                <td class="prompt-name">{{ prompt.name }}</td>
+                                <td class="prompt-field-type">
+                                    {% if prompt.field_type == '仿写' %}
+                                    <span class="field-type-badge field-type-rewrite">仿写</span>
+                                    {% else %}
+                                    <span class="field-type-badge field-type-original">原创</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="prompt-content-preview text-break small">{{ prompt.content|truncatechars:120 }}</div>
+                                    <div class="prompt-content-full d-none">{{ prompt.content }}</div>
+                                </td>
+                                <td class="prompt-updated">{{ prompt.updated_at|date:"Y-m-d H:i" }}</td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <button type="button" class="btn btn-sm btn-outline-primary btn-edit-prompt">编辑</button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger btn-delete-prompt">删除</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr id="promptEmptyRow">
+                                <td colspan="5" class="text-center text-muted py-4">暂无提示词，点击「新建提示词」添加</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block excel_modals %}
+<div class="modal fade" id="promptModal" tabindex="-1" aria-labelledby="promptModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="promptModalLabel">新建提示词</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="promptEditId" value="">
+                <div class="mb-3">
+                    <label for="promptNameInput" class="form-label">名称 <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="promptNameInput" maxlength="100" placeholder="例如：产品介绍通用提示词">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">字段类型 <span class="text-danger">*</span></label>
+                    <div class="d-flex flex-wrap gap-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="promptFieldType" id="promptFieldTypeOriginal" value="原创" checked>
+                            <label class="form-check-label" for="promptFieldTypeOriginal">原创</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="promptFieldType" id="promptFieldTypeRewrite" value="仿写">
+                            <label class="form-check-label" for="promptFieldTypeRewrite">仿写</label>
+                        </div>
+                    </div>
+                    <div class="form-text">「原创」用于文本产出；「仿写」用于仿写文案。</div>
+                </div>
+                <div class="mb-0">
+                    <label for="promptContentInput" class="form-label">提示词内容 <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="promptContentInput" rows="10" placeholder="请输入提示词正文…"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="btnSavePrompt">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block excel_scripts %}
+<script>
+(function () {
+    const modalEl = document.getElementById('promptModal');
+    const modal = modalEl ? new bootstrap.Modal(modalEl) : null;
+    const tableBody = document.getElementById('promptTableBody');
+    const editIdInput = document.getElementById('promptEditId');
+    const nameInput = document.getElementById('promptNameInput');
+    const contentInput = document.getElementById('promptContentInput');
+    const modalTitle = document.getElementById('promptModalLabel');
+
+    function getCookie(name) {
+        const match = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()[\]\\/+^])/g, '\\$1') + '=([^;]*)'));
+        return match ? decodeURIComponent(match[1]) : '';
+    }
+
+    function truncateText(text, maxLen) {
+        if (!text || text.length <= maxLen) return text || '';
+        return text.slice(0, maxLen) + '…';
+    }
+
+    function removeEmptyRow() {
+        const emptyRow = document.getElementById('promptEmptyRow');
+        if (emptyRow) emptyRow.remove();
+    }
+
+    function fieldTypeBadgeHtml(fieldType) {
+        if (fieldType === '仿写') {
+            return '<span class="field-type-badge field-type-rewrite">仿写</span>';
+        }
+        return '<span class="field-type-badge field-type-original">原创</span>';
+    }
+
+    function getSelectedFieldType() {
+        const checked = document.querySelector('input[name="promptFieldType"]:checked');
+        return checked ? checked.value : '原创';
+    }
+
+    function setSelectedFieldType(fieldType) {
+        const value = fieldType === '仿写' ? '仿写' : '原创';
+        const input = document.querySelector('input[name="promptFieldType"][value="' + value + '"]');
+        if (input) input.checked = true;
+    }
+
+    function ensureEmptyRow() {
+        if (tableBody.querySelector('tr[data-prompt-id]')) return;
+        tableBody.innerHTML = '<tr id="promptEmptyRow"><td colspan="5" class="text-center text-muted py-4">暂无提示词，点击「新建提示词」添加</td></tr>';
+    }
+
+    function buildRow(item) {
+        const tr = document.createElement('tr');
+        tr.dataset.promptId = String(item.id);
+        tr.dataset.fieldType = item.field_type || '原创';
+        tr.innerHTML = `
+            <td class="prompt-name">${escapeHtml(item.name)}</td>
+            <td class="prompt-field-type">${fieldTypeBadgeHtml(item.field_type)}</td>
+            <td>
+                <div class="prompt-content-preview text-break small">${escapeHtml(truncateText(item.content, 120))}</div>
+                <div class="prompt-content-full d-none">${escapeHtml(item.content)}</div>
+            </td>
+            <td class="prompt-updated">${escapeHtml(item.updated_at)}</td>
+            <td>
+                <div class="d-flex flex-wrap gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-primary btn-edit-prompt">编辑</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger btn-delete-prompt">删除</button>
+                </div>
+            </td>`;
+        return tr;
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function openModal(mode, item) {
+        if (mode === 'edit' && item) {
+            modalTitle.textContent = '编辑提示词';
+            editIdInput.value = String(item.id);
+            nameInput.value = item.name;
+            contentInput.value = item.content;
+            setSelectedFieldType(item.field_type);
+        } else {
+            modalTitle.textContent = '新建提示词';
+            editIdInput.value = '';
+            nameInput.value = '';
+            contentInput.value = '';
+            setSelectedFieldType('原创');
+        }
+        modal.show();
+    }
+
+    document.getElementById('btnAddPrompt').addEventListener('click', function () {
+        openModal('create');
+    });
+
+    document.getElementById('btnSavePrompt').addEventListener('click', async function () {
+        const name = nameInput.value.trim();
+        const content = contentInput.value.trim();
+        const fieldType = getSelectedFieldType();
+        if (!name) {
+            alert('请填写提示词名称');
+            return;
+        }
+        if (!content) {
+            alert('请填写提示词内容');
+            return;
+        }
+
+        const editId = editIdInput.value;
+        const url = editId
+            ? '{% url "excel_app:prompt_update_api" prompt_id=0 %}'.replace('/0/', '/' + editId + '/')
+            : '{% url "excel_app:prompt_create_api" %}';
+
+        const btn = this;
+        btn.disabled = true;
+        try {
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                },
+                body: JSON.stringify({ name, content, field_type: fieldType }),
+            });
+            const data = await resp.json();
+            if (data.status !== 'success') {
+                alert(data.message || '保存失败');
+                return;
+            }
+
+            removeEmptyRow();
+            const item = data.item;
+            if (editId) {
+                const row = tableBody.querySelector('tr[data-prompt-id="' + editId + '"]');
+                if (row) {
+                    row.dataset.fieldType = item.field_type || '原创';
+                    row.querySelector('.prompt-name').textContent = item.name;
+                    row.querySelector('.prompt-field-type').innerHTML = fieldTypeBadgeHtml(item.field_type);
+                    row.querySelector('.prompt-content-preview').textContent = truncateText(item.content, 120);
+                    row.querySelector('.prompt-content-full').textContent = item.content;
+                    row.querySelector('.prompt-updated').textContent = item.updated_at;
+                }
+            } else {
+                tableBody.prepend(buildRow(item));
+            }
+            modal.hide();
+        } catch (err) {
+            alert('请求失败：' + err.message);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    tableBody.addEventListener('click', async function (e) {
+        const editBtn = e.target.closest('.btn-edit-prompt');
+        const deleteBtn = e.target.closest('.btn-delete-prompt');
+        const row = e.target.closest('tr[data-prompt-id]');
+        if (!row) return;
+
+        const promptId = row.dataset.promptId;
+
+        if (editBtn) {
+            openModal('edit', {
+                id: promptId,
+                name: row.querySelector('.prompt-name').textContent,
+                field_type: row.dataset.fieldType || '原创',
+                content: row.querySelector('.prompt-content-full').textContent,
+            });
+            return;
+        }
+
+        if (deleteBtn) {
+            if (!confirm('确定删除该提示词吗？')) return;
+            deleteBtn.disabled = true;
+            try {
+                const url = '{% url "excel_app:prompt_delete_api" prompt_id=0 %}'.replace('/0/', '/' + promptId + '/');
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken'),
+                    },
+                    body: '{}',
+                });
+                const data = await resp.json();
+                if (data.status !== 'success') {
+                    alert(data.message || '删除失败');
+                    deleteBtn.disabled = false;
+                    return;
+                }
+                row.remove();
+                ensureEmptyRow();
+            } catch (err) {
+                alert('请求失败：' + err.message);
+                deleteBtn.disabled = false;
+            }
+        }
+    });
+})();
+</script>
+{% endblock %}

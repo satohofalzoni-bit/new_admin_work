@@ -1,0 +1,11 @@
+                <li class="sidebar-dropdown-wrap">
+                    <details class="sidebar-details"{% if request.resolver_match and request.resolver_match.namespace == 'excel_app' %} open{% endif %}>
+                        <summary class="sidebar-details-summary">文案生成</summary>
+                        <ul class="sidebar-submenu">
+                            <li><a href="{% url 'excel_app:index' %}"{% if request.resolver_match and request.resolver_match.namespace == 'excel_app' and request.resolver_match.url_name == 'index' %} class="sidebar-link-active"{% endif %}>文本产出</a></li>
+                            <li><a href="{% url 'excel_app:rewrite_copywriting' %}"{% if request.resolver_match and request.resolver_match.namespace == 'excel_app' and request.resolver_match.url_name == 'rewrite_copywriting' %} class="sidebar-link-active"{% endif %}>仿写文案</a></li>
+                            <li><a href="{% url 'excel_app:generation_history' %}"{% if request.resolver_match and request.resolver_match.namespace == 'excel_app' and request.resolver_match.url_name == 'generation_history' %} class="sidebar-link-active"{% endif %}>历史生成记录</a></li>
+                            <li><a href="{% url 'excel_app:prompt_management' %}"{% if request.resolver_match and request.resolver_match.namespace == 'excel_app' and request.resolver_match.url_name == 'prompt_management' %} class="sidebar-link-active"{% endif %}>提示词管理</a></li>
+                        </ul>
+                    </details>
+                </li>

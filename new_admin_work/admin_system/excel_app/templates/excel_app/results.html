@@ -1,0 +1,337 @@
+{% extends 'excel_app/base_embed.html' %}
+
+{% block excel_title %}处理结果{% endblock %}
+
+{% block excel_body %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header card-header-excel d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h4 class="mb-0">📊 处理结果</h4>
+                <div>
+                    <a href="{% url 'excel_app:index' %}" class="btn btn-secondary btn-sm">返回首页</a>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="confirmDelete({{ excel_upload.id }})">删除文件</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <h6>文件信息</h6>
+                        <p><strong>文件名:</strong> {{ excel_upload.file.name|slice:"12:" }}</p>
+                        <p><strong>客户:</strong> {{ excel_upload.client.name|default:"—" }}</p>
+                        <p><strong>上传时间:</strong> {{ excel_upload.uploaded_at|date:"Y-m-d H:i:s" }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>处理统计</h6>
+                        <p><strong>总行数:</strong> {{ page_obj.paginator.count }}</p>
+                        <p><strong>成功:</strong> <span class="badge bg-success">{{ success_count }}</span></p>
+                        <p><strong>失败:</strong> <span class="badge bg-danger">{{ error_count }}</span></p>
+                        {% if deleted_count %}
+                        <p><strong>已删除:</strong> <span class="badge bg-secondary">{{ deleted_count }}</span></p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if page_obj %}
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>行号</th>
+                                <th>输入数据</th>
+                                <th>状态</th>
+                                <th style="min-width: 220px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for article in page_obj %}
+                            <tr id="result-row-{{ article.id }}">
+                                <td><strong>{{ article.row_number }}</strong></td>
+                                <td>
+                                    <small>
+                                        {% for key, value in article.input_data.items %}
+                                            {% if forloop.counter <= 3 %}
+                                                <strong>{{ key }}:</strong> {{ value }}<br>
+                                            {% endif %}
+                                        {% endfor %}
+                                        {% if article.input_data.items|length > 3 %}
+                                            <em>...还有 {{ article.input_data.items|length|add:"-3" }} 个字段</em>
+                                        {% endif %}
+                                    </small>
+                                </td>
+                                <td>
+                                    {% if article.status == 'deleted' %}
+                                        <span class="status-badge status-deleted">已删除</span>
+                                    {% elif article.status == 'success' %}
+                                        <span class="status-badge status-success">成功</span>
+                                    {% else %}
+                                        <span class="status-badge status-error">失败</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-1 align-items-center">
+                                        {% if article.status == 'success' and article.article_text %}
+                                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="previewArticle({{ article.id }})">
+                                                <i class="bi bi-eye"></i> 预览
+                                            </button>
+                                        {% endif %}
+                                        {% if article.status == 'success' and article.docx_file %}
+                                            <a href="{{ article.docx_file.url }}" class="btn btn-sm btn-primary" download>
+                                                <i class="bi bi-download"></i> 下载 Word
+                                            </a>
+                                        {% elif article.status == 'success' and article.article_text %}
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyArticleText({{ article.id }})">复制正文</button>
+                                        {% elif article.status != 'success' and article.status != 'deleted' %}
+                                            <small class="text-danger me-1" title="{{ article.error_message|default:'' }}">失败</small>
+                                        {% endif %}
+                                        {% if article.status == 'success' or article.status == 'deleted' %}
+                                        <button type="button" class="btn btn-sm btn-warning regenerate-btn" data-article-id="{{ article.id }}" onclick="regenerateArticle({{ article.id }}, this)">
+                                            <i class="bi bi-arrow-repeat"></i> 重新生文
+                                        </button>
+                                        {% endif %}
+                                        {% if article.status == 'success' %}
+                                        <button type="button" class="btn btn-sm btn-danger" onclick="deleteArticle({{ article.id }})">
+                                            <i class="bi bi-trash"></i> 删除
+                                        </button>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% if page_obj.has_other_pages %}
+                <nav aria-label="Page navigation">
+                    <ul class="pagination justify-content-center">
+                        {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}">上一页</a>
+                            </li>
+                        {% endif %}
+                        
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if page_obj.number == num %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}">下一页</a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                {% endif %}
+                {% else %}
+                <div class="alert alert-info text-center">
+                    <h5>暂无数据</h5>
+                    <p>该文件还没有生成任何文章。</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<form id="deleteForm" method="post" action="{% url 'excel_app:delete_upload' 0 %}" style="display: none;">
+    {% csrf_token %}
+</form>
+{% endblock %}
+
+{% block excel_modals %}
+<div class="modal fade" id="articlePreviewModal" tabindex="-1" aria-labelledby="articlePreviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="articlePreviewModalLabel">文档预览</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div id="articlePreviewLoading" class="text-center text-muted py-5">加载中…</div>
+                <div id="articlePreviewContent" class="excel-article-preview article-content" style="display: none;"></div>
+            </div>
+            <div class="modal-footer">
+                <a href="#" id="articlePreviewDownload" class="btn btn-primary btn-sm" style="display: none;" download>
+                    <i class="bi bi-download"></i> 下载 Word
+                </a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block excel_scripts %}
+<script>
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text == null ? '' : String(text);
+    return div.innerHTML;
+}
+
+function formatArticlePreview(text) {
+    if (!text) return '<p class="text-muted mb-0">暂无正文</p>';
+    return text.replace(/\r\n/g, '\n').split('\n').map(function(line) {
+        const trimmed = line.trim();
+        if (!trimmed) return '';
+        if (trimmed.startsWith('### ')) return '<h5>' + escapeHtml(trimmed.slice(4)) + '</h5>';
+        if (trimmed.startsWith('## ')) return '<h4>' + escapeHtml(trimmed.slice(3)) + '</h4>';
+        if (trimmed.startsWith('# ')) return '<h3>' + escapeHtml(trimmed.slice(2)) + '</h3>';
+        return '<p>' + escapeHtml(line) + '</p>';
+    }).join('');
+}
+
+function previewArticle(articleId) {
+    const modalEl = document.getElementById('articlePreviewModal');
+    const loadingEl = document.getElementById('articlePreviewLoading');
+    const contentEl = document.getElementById('articlePreviewContent');
+    const titleEl = document.getElementById('articlePreviewModalLabel');
+    const downloadEl = document.getElementById('articlePreviewDownload');
+
+    loadingEl.style.display = 'block';
+    contentEl.style.display = 'none';
+    contentEl.innerHTML = '';
+    downloadEl.style.display = 'none';
+    titleEl.textContent = '文档预览';
+
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+
+    fetch(`${window.__EXCEL_BASE__}/api/deepseek-article/${articleId}/content/`)
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+            loadingEl.style.display = 'none';
+            contentEl.style.display = 'block';
+            const rowLabel = data.row_number ? `第 ${data.row_number} 行` : '';
+            const title = data.title || '文档预览';
+            titleEl.textContent = rowLabel ? `${rowLabel} · ${title}` : title;
+            contentEl.innerHTML = formatArticlePreview(data.content || '');
+            if (data.download_url) {
+                downloadEl.href = data.download_url;
+                downloadEl.style.display = 'inline-block';
+            }
+        })
+        .catch(function(error) {
+            console.error(error);
+            loadingEl.style.display = 'none';
+            contentEl.style.display = 'block';
+            contentEl.innerHTML = '<p class="text-danger mb-0">加载预览失败，请稍后重试。</p>';
+        });
+}
+
+function confirmDelete(uploadId) {
+    if (confirm('确定要删除这个文件及其所有生成的文章吗？此操作不可恢复。')) {
+        const deleteForm = document.getElementById('deleteForm');
+        deleteForm.action = `${window.__EXCEL_BASE__}/delete/${uploadId}/`;
+        deleteForm.submit();
+    }
+}
+
+function copyArticleText(articleId) {
+    fetch(`${window.__EXCEL_BASE__}/api/deepseek-article/${articleId}/content/`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.content) {
+                navigator.clipboard.writeText(data.content).then(() => {
+                    alert('文章内容已复制到剪贴板！');
+                }).catch(err => {
+                    console.error('复制失败:', err);
+                    alert('复制失败，请手动复制。');
+                });
+            }
+        })
+        .catch(error => {
+            console.error('获取文章内容失败:', error);
+            alert('获取文章内容失败。');
+        });
+}
+
+function deleteArticle(articleId) {
+    if (!confirm('确定删除该条生文结果？删除后表格数据中将标记为「已删除」，可稍后重新生文。')) {
+        return;
+    }
+    fetch(`${window.__EXCEL_BASE__}/api/deepseek-article/${articleId}/delete/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': getCookie('csrftoken')
+        }
+    })
+    .then(function(response) { return response.json(); })
+    .then(function(data) {
+        if (data.status === 'success') {
+            window.location.reload();
+        } else {
+            alert('删除失败：' + (data.message || '未知错误'));
+        }
+    })
+    .catch(function(error) {
+        console.error(error);
+        alert('网络错误，删除失败');
+    });
+}
+
+function regenerateArticle(articleId, btnEl) {
+    if (!confirm('确定重新生文？将根据当前表格行数据重新生成，并覆盖现有文档。')) {
+        return;
+    }
+    const btn = btnEl || document.querySelector(`.regenerate-btn[data-article-id="${articleId}"]`);
+    const originalHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 生文中…';
+    }
+
+    fetch(`${window.__EXCEL_BASE__}/api/deepseek-article/${articleId}/regenerate/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': getCookie('csrftoken')
+        }
+    })
+    .then(function(response) { return response.json(); })
+    .then(function(data) {
+        if (data.status === 'success') {
+            alert(data.message || '重新生文完成');
+            window.location.reload();
+        } else {
+            alert('生文失败：' + (data.message || '未知错误'));
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+    })
+    .catch(function(error) {
+        console.error(error);
+        alert('网络错误，重新生文失败');
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    });
+}
+</script>
+{% endblock %}

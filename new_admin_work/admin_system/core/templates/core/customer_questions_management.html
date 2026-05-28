@@ -1,0 +1,1701 @@
+{% extends "core/base_app.html" %}
+{% load static %}
+{% load custom_filters %}
+{% block title %}{% if cq_sheet_readonly %}内容发布{% else %}内容派发{% endif %} - Admin系统{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'core/css/customer_questions.css' %}">
+{% endblock %}
+{% block content %}
+<div id="cq-page-root"
+     data-open-upload-modal="{% if open_upload_modal %}1{% else %}0{% endif %}"
+     data-filter-client-id="{{ filter_client_id|default_if_none:'' }}"
+     data-cq-readonly="{% if cq_sheet_readonly %}1{% else %}0{% endif %}"
+     data-cq-return-link-status-url="{% url 'customer_questions_return_link_status' %}">
+<div class="header-row">
+    <h2 class="cq-page-title">{% if cq_sheet_readonly %}内容发布{% else %}内容派发{% endif %}</h2>
+    <div class="header-toolbar">
+        {% if cq_sheet_readonly and cq_staff_pending_client_names %}
+        <p class="cq-staff-pending-clients-hint">需要进行的客户还有：{{ cq_staff_pending_client_names|join:"、" }}</p>
+        {% endif %}
+        <details class="cq-filter-client">
+            <summary class="cq-filter-client-summary">{% if cq_sheet_readonly %}{% if filter_client %}选择客户：{{ filter_client.name }}{% else %}选择客户{% endif %}{% else %}{% if filter_client %}选择客户：{{ filter_client.name }}{% else %}选择客户{% endif %}{% endif %}</summary>
+            <ul class="cq-filter-client-menu">
+                {% if not cq_sheet_readonly %}
+                <li class="cq-filter-client-all"><a href="{% url 'customer_questions_management' %}?{% if staff_work_date_filter %}work_date={{ staff_work_date_filter }}{% endif %}{% if search_query %}{% if staff_work_date_filter %}&amp;{% endif %}search={{ search_query|urlencode }}{% endif %}">全部客户</a></li>
+                {% endif %}
+                {% for c in nav_knowledge_clients %}
+                <li><a href="{% url 'customer_questions_management' %}?client_id={{ c.id }}{% if staff_work_date_filter %}&amp;work_date={{ staff_work_date_filter }}{% endif %}{% if search_query %}&amp;search={{ search_query|urlencode }}{% endif %}">{{ c.name }}</a></li>
+                {% empty %}
+                <li><span class="sidebar-submenu-empty">（暂无客户）</span></li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% if filter_client %}
+        <details class="cq-filter-client cq-filter-work-date">
+            <summary class="cq-filter-client-summary">{% if staff_work_date_label %}筛选工作时间：{{ staff_work_date_label }}{% else %}筛选工作时间{% endif %}</summary>
+            <div class="cq-filter-work-date-panel">
+                <form method="get" class="cq-staff-work-date-form">
+                    <input type="hidden" name="client_id" value="{{ filter_client_id }}">
+                    {% if search_query %}<input type="hidden" name="search" value="{{ search_query }}">{% endif %}
+                    <label class="cq-staff-work-date-label" for="cq-staff-work-date-input">按日期筛选「工作时间」列</label>
+                    <div class="cq-staff-work-date-row">
+                        <input id="cq-staff-work-date-input" class="form-control form-control-sm cq-staff-work-date-input" type="date" name="work_date" value="{{ staff_work_date_filter }}">
+                        <button type="submit" class="btn btn-primary btn-sm cq-staff-work-date-apply">应用</button>
+                    </div>
+                </form>
+                <ul class="cq-filter-client-menu cq-filter-work-date-quick">
+                    <li class="cq-filter-client-all"><a href="{% url 'customer_questions_management' %}?{{ staff_work_date_clear_qs }}">全部日期（不设工作时间筛选）</a></li>
+                    {% for opt in staff_work_date_nav_options %}
+                    <li><a href="{% url 'customer_questions_management' %}?{{ opt.qs }}">{{ opt.label }}</a></li>
+                    {% empty %}
+                    <li><span class="sidebar-submenu-empty">（当前客户下暂无已设定工作时间的条目）</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </details>
+        {% endif %}
+        {% if filter_client_id %}
+        <form method="get" class="search-form">
+            {% if filter_client_id %}<input type="hidden" name="client_id" value="{{ filter_client_id }}">{% endif %}
+            {% if staff_work_date_filter %}<input type="hidden" name="work_date" value="{{ staff_work_date_filter }}">{% endif %}
+            <input class="form-control" type="text" name="search" value="{{ search_query }}" placeholder="搜索客户名或各文本列内容" autocomplete="off">
+            <button type="submit" class="btn btn-primary cq-btn-search">搜索</button>
+        </form>
+        {% if not cq_sheet_readonly %}
+        <button type="button" class="btn btn-outline-secondary btn-sm cq-btn-config-platforms" onclick="openModal('cqPublishPlatformConfigModal')">配置发布平台</button>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% if cq_sheet_readonly %}
+{% if not filter_client %}
+<p class="sheet-hint">请先点击上方「<strong>选择客户</strong>」并选定一名客户；选定后将展示<strong>派发给当前账号</strong>且与该客户相关的条目表格。</p>
+{% endif %}
+{% else %}
+{% if not filter_client %}
+<p class="sheet-hint">请先点击上方「<strong>选择客户</strong>」并选定一名客户；选定后将展示该客户的问法示例表格，并可在此录入与编辑。</p>
+{% endif %}
+{% endif %}
+{% include 'core/partials/messages.html' %}
+<form id="csrf-ghost" class="u-hidden" method="get" action="#">{% csrf_token %}</form>
+{% if cq_sheet_readonly and not filter_client %}
+{% elif not cq_sheet_readonly and not filter_client %}
+{% else %}
+<div class="table-wrap">
+    <table class="sheet">
+        <thead>
+            {% if cq_sheet_readonly %}
+            <tr>
+                <th class="col-cq-task-status">任务状态</th>
+                <th class="col-cq-created-at">派发时间</th>
+                <th class="col-cq-work-date">工作时间</th>
+                <th class="col-cq-client">客户</th>
+                <th class="col-cq-publish-dl-text">文本内容</th>
+                <th class="col-cq-publish-dl-video">视频内容</th>
+                <th class="col-cq-publish-platform">发布平台</th>
+                <th class="col-cq-staff-link">返回链接</th>
+                <th class="col-cq-return-link-status">返链状态</th>
+                <th class="col-cq-staff-img">返回例图</th>
+                <th class="col-cq-staff-actions">操作</th>
+            </tr>
+            {% else %}
+            <tr>
+                <th class="col-cq-created-at">添加时间</th>
+                <th class="col-cq-client">客户</th>
+                <th class="col-cq-publish-upload-text">文本发布</th>
+                <th class="col-cq-publish-upload-video">视频发布</th>
+                <th class="col-cq-publish-platform">发布平台</th>
+                <th class="col-cq-work-date">工作时间</th>
+                <th class="col-ops">派发</th>
+                <th class="col-cq-actions">操作</th>
+                <th class="col-cq-staff-img">返回例图</th>
+                <th class="col-cq-staff-link">返回链接</th>
+                <th class="col-cq-return-link-status">返链状态</th>
+            </tr>
+            {% endif %}
+        </thead>
+        <tbody id="sheet-body">
+            {% for row in question_rows %}
+            {% if cq_sheet_readonly %}
+            {% with item=row.question %}
+            <tr{% if item.staff_returns_locked_for_edit %} data-cq-staff-locked="1"{% endif %}{% if item.staff_returns_submitted_to_admin_at %} data-cq-staff-submitted="1"{% endif %}>
+                <td class="cell-readonly col-cq-task-status">
+                    {% if not item.staff_returns_submitted_to_admin_at %}
+                    <span class="cq-task-status cq-task-status--none">未进行</span>
+                    {% elif item.staff_returns_locked_for_edit %}
+                    <span class="cq-task-status cq-task-status--published">已发布</span>
+                    {% else %}
+                    <span class="cq-task-status cq-task-status--editing">修改中</span>
+                    {% endif %}
+                </td>
+                <td class="cell-readonly cell-created-at">{% if item.assigned_at %}{{ item.assigned_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+                <td class="cell-readonly cell-work-date">{% if item.work_date %}{{ item.work_date|date:"Y年n月j日" }}{% else %}—{% endif %}</td>
+                <td class="cell-client-name">{{ item.client.name }}</td>
+                <td class="cell-readonly cq-publish-dl-cell cq-publish-dl-cell--text">
+                    {% if item.publish_text_file %}
+                        <div class="cq-copy-links cq-publish-dl-links">
+                            <div class="cq-publish-file-name text-break small mb-1">{{ item.publish_text_file|cq_file_basename }}</div>
+                            <div class="d-flex flex-wrap gap-1 align-items-center">
+                            <a href="{{ item.publish_text_file.url }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">打开</a>
+                            <a href="{{ item.publish_text_file.url }}" download class="btn btn-outline-secondary btn-sm cq-copy-download-link">下载</a>
+                            </div>
+                        </div>
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td class="cell-readonly cq-publish-dl-cell cq-publish-dl-cell--video">
+                    {% if item.publish_video_file %}
+                        <div class="cq-copy-links cq-publish-dl-links">
+                            <div class="cq-publish-file-name text-break small mb-1">{{ item.publish_video_file|cq_file_basename }}</div>
+                            <div class="d-flex flex-wrap gap-1 align-items-center">
+                            <a href="{{ item.publish_video_file.url }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">打开</a>
+                            <a href="{{ item.publish_video_file.url }}" download class="btn btn-outline-secondary btn-sm cq-copy-download-link">下载</a>
+                            </div>
+                        </div>
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td class="cell-readonly col-cq-publish-platform-display">
+                    {% if item.publish_platform %}<span class="cq-platform-readonly-label">{{ item.publish_platform.name }}</span>{% else %}<span class="text-muted">—</span>{% endif %}
+                </td>
+                <td class="cq-staff-cell cq-staff-link-cell">
+                    <form id="staff-form-{{ item.id }}" method="post" enctype="multipart/form-data" action="" class="cq-staff-row-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save_staff_returns">
+                        <input type="hidden" name="question_id" value="{{ item.id }}">
+                        <textarea name="staff_return_link" class="form-control form-control-sm cq-staff-link-textarea" rows="4" placeholder="填写返回链接或说明文字"{% if item.staff_returns_locked_for_edit %} readonly{% endif %}>{{ item.staff_return_link }}</textarea>
+                    </form>
+                </td>
+                <td class="cell-readonly cq-return-link-status-cell" data-cq-qid="{{ item.id }}">
+                    <span class="cq-return-link-status cq-return-link-status--pending text-muted">检测中</span>
+                </td>
+                <td class="cq-staff-cell cq-staff-img-cell">
+                    {% if item.staff_return_sample_image %}
+                        <div class="cq-staff-img-preview mb-2">
+                            <a href="{{ item.staff_return_sample_image.url }}" target="_blank" rel="noopener" title="查看大图">
+                                <img src="{{ item.staff_return_sample_image.url }}" alt="返回例图" class="cq-staff-sample-thumb">
+                            </a>
+                        </div>
+                    {% endif %}
+                    <div class="cq-staff-img-actions d-grid gap-2">
+                        <label class="btn btn-primary btn-sm cq-staff-file-btn mb-0">
+                            <input type="file" name="staff_return_sample_image" accept="image/*" form="staff-form-{{ item.id }}" class="cq-staff-file-input visually-hidden"{% if item.staff_returns_locked_for_edit %} disabled{% endif %}>
+                            <span class="cq-staff-file-btn-label">选择文件</span>
+                        </label>
+                        {% if item.staff_return_sample_image and not item.staff_returns_locked_for_edit %}
+                        <label class="btn btn-outline-danger btn-sm cq-staff-clear-wrap mb-0">
+                            <input type="checkbox" name="clear_staff_sample_image" value="1" form="staff-form-{{ item.id }}" class="cq-staff-clear-cb visually-hidden">
+                            <span>清除已上传图片</span>
+                        </label>
+                        {% endif %}
+                    </div>
+                </td>
+                <td class="cq-staff-cell cq-staff-actions-cell">
+                    <div class="cq-staff-actions-stack d-grid gap-1">
+                        <form method="post" class="mb-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="staff_submit_returns_to_admin">
+                            <input type="hidden" name="question_id" value="{{ item.id }}">
+                            <button type="submit" class="btn btn-primary btn-sm w-100">上传</button>
+                        </form>
+                        <form method="post" class="mb-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="staff_unlock_returns_edit">
+                            <input type="hidden" name="question_id" value="{{ item.id }}">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm w-100"{% if not item.staff_returns_locked_for_edit %} disabled title="当前可直接编辑，无需点击编辑"{% endif %}>编辑</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endwith %}
+            {% else %}
+            {% with item=row.question biz_docs=row.biz_docs %}
+            <tr class="{% if item.admin_dispatch_locked %}cq-row-admin-locked {% endif %}" data-cq-qid="{{ item.id }}">
+                <td class="cell-readonly cell-created-at">{{ item.created_at|date:"Y-m-d H:i" }}</td>
+                <td class="cell-client-name">{{ item.client.name }}</td>
+                <td class="cq-publish-cell cq-publish-upload-cell cq-publish-upload-cell--text" data-cq-question-id="{{ item.id }}">
+                    <form method="post" enctype="multipart/form-data" action="" class="cq-publish-upload-form" onsubmit="return false;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save_publish_asset">
+                        <input type="hidden" name="publish_kind" value="text">
+                        <input type="hidden" name="question_id" value="{{ item.id }}">
+                        {% if item.publish_text_file %}
+                        <div class="cq-publish-current-file mb-2">
+                            <div class="cq-publish-file-name text-break small fw-medium mb-1">{{ item.publish_text_file|cq_file_basename }}</div>
+                        </div>
+                        {% endif %}
+                        <div class="cq-publish-actions-row">
+                            {% if item.publish_text_file %}
+                            <a href="{{ item.publish_text_file.url }}" download class="btn btn-outline-secondary btn-sm cq-publish-dl-btn">下载</a>
+                            <label class="btn btn-outline-danger btn-sm cq-publish-clear-wrap mb-0">
+                                <input type="checkbox" name="clear_publish_text" value="1" class="cq-publish-clear-cb visually-hidden"{% if item.admin_dispatch_locked %} disabled{% endif %}>
+                                <span>删除</span>
+                            </label>
+                            {% endif %}
+                            <label class="btn btn-primary btn-sm cq-publish-file-btn mb-0">
+                                <input type="file" name="publish_text_file" class="cq-publish-file-input visually-hidden" accept=".pdf,.doc,.docx,.txt,.zip,.rtf,.ppt,.pptx,.xls,.xlsx"{% if item.admin_dispatch_locked %} disabled{% endif %}>
+                                <span class="cq-publish-file-btn-label">选择文件</span>
+                            </label>
+                        </div>
+                    </form>
+                </td>
+                <td class="cq-publish-cell cq-publish-upload-cell cq-publish-upload-cell--video" data-cq-question-id="{{ item.id }}">
+                    <form method="post" enctype="multipart/form-data" action="" class="cq-publish-upload-form" onsubmit="return false;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save_publish_asset">
+                        <input type="hidden" name="publish_kind" value="video">
+                        <input type="hidden" name="question_id" value="{{ item.id }}">
+                        {% if item.publish_video_file %}
+                        <div class="cq-publish-current-file mb-2">
+                            <div class="cq-publish-file-name text-break small fw-medium mb-1">{{ item.publish_video_file|cq_file_basename }}</div>
+                        </div>
+                        {% endif %}
+                        <div class="cq-publish-actions-row">
+                            {% if item.publish_video_file %}
+                            <a href="{{ item.publish_video_file.url }}" download class="btn btn-outline-secondary btn-sm cq-publish-dl-btn">下载</a>
+                            <label class="btn btn-outline-danger btn-sm cq-publish-clear-wrap mb-0">
+                                <input type="checkbox" name="clear_publish_video" value="1" class="cq-publish-clear-cb visually-hidden"{% if item.admin_dispatch_locked %} disabled{% endif %}>
+                                <span>删除</span>
+                            </label>
+                            {% endif %}
+                            <label class="btn btn-primary btn-sm cq-publish-file-btn mb-0">
+                                <input type="file" name="publish_video_file" class="cq-publish-file-input visually-hidden" accept=".mp4,.webm,.mov,.mpeg,.avi,.mkv,video/*"{% if item.admin_dispatch_locked %} disabled{% endif %}>
+                                <span class="cq-publish-file-btn-label">选择文件</span>
+                            </label>
+                        </div>
+                    </form>
+                </td>
+                <td class="cq-publish-platform-cell" data-cq-question-id="{{ item.id }}">
+                    <details class="cq-platform-picker"{% if item.admin_dispatch_locked %} data-cq-platform-locked="1"{% endif %} data-cq-qid="{{ item.id }}">
+                        <summary class="cq-platform-picker-summary">
+                            {% if item.publish_platform %}
+                            <span class="cq-platform-picker-label">{{ item.publish_platform.name }}</span>
+                            {% else %}
+                            <span class="cq-platform-picker-label cq-platform-picker-placeholder text-muted">选择平台</span>
+                            {% endif %}
+                        </summary>
+                        <div class="cq-platform-picker-menu" role="listbox">
+                            <button type="button" class="cq-platform-option cq-platform-option--clear" data-platform-id="">（未选择）</button>
+                            {% for p in publish_platform_options %}
+                            <button type="button" class="cq-platform-option" data-platform-id="{{ p.id }}">{{ p.name }}</button>
+                            {% empty %}
+                            <p class="cq-platform-picker-empty small text-muted mb-0 px-2 py-1">请先在上方「配置发布平台」中添加选项</p>
+                            {% endfor %}
+                        </div>
+                    </details>
+                </td>
+                <td class="cq-work-date-cell">
+                    {% if item.work_date %}
+                    <div class="cq-work-date-stack cq-work-date-stack--locked">
+                        <div class="cq-work-date-fixed cq-work-date-shown" title="工作日期已固定为本条数据">{{ item.work_date|date:"Y年n月j日" }}</div>
+                    </div>
+                    {% else %}
+                    <div class="cq-work-date-stack">
+                        <div class="cq-work-date-input-shell">
+                            <input type="date" name="work_date" class="form-control form-control-sm js-row-autosave cq-work-date-input" form="form-row-{{ item.id }}" value="" title="工作时间（选定并保存后将固定为本条数据）" aria-label="工作时间"{% if item.admin_dispatch_locked %} disabled{% endif %}>
+                            <span class="cq-work-date-empty-label text-muted" aria-hidden="true">年/月/日</span>
+                        </div>
+                        <div class="cq-work-date-display" aria-live="polite"><span class="cq-work-date-hint text-muted">年/月/日</span></div>
+                    </div>
+                    {% endif %}
+                </td>
+                <td class="cell-ops row-actions cq-dispatch-pick-cell">
+                    <form id="form-row-{{ item.id }}" method="post" class="u-hidden" aria-hidden="true">{% csrf_token %}
+                        <input type="hidden" name="action" value="save_row">
+                        <input type="hidden" name="cq_ajax" value="1">
+                        <input type="hidden" name="question_id" value="{{ item.id }}">
+                        <input type="hidden" name="client" value="{{ item.client_id }}">
+                        <select name="business_kb_document" class="cell-select form-select js-row-autosave cq-select-business-doc" title="业务知识库文档"{% if item.admin_dispatch_locked %} disabled{% endif %}>
+                            <option value="">（未选择）</option>
+                            {% for doc in biz_docs %}
+                            <option value="{{ doc.id }}"{% if item.business_kb_document_id == doc.id %} selected{% endif %}>{{ doc.document_display_name }}</option>
+                            {% endfor %}
+                        </select>
+                        <textarea name="business_product" class="cell-textarea js-row-autosave"{% if item.admin_dispatch_locked %} readonly{% endif %}>{{ item.business_product }}</textarea>
+                        <textarea name="question_text" class="cell-textarea js-row-autosave"{% if item.admin_dispatch_locked %} readonly{% endif %}>{{ item.question_text }}</textarea>
+                        <textarea name="scope_dimension" class="cell-textarea js-row-autosave"{% if item.admin_dispatch_locked %} readonly{% endif %}>{{ item.scope_dimension }}</textarea>
+                        <textarea name="scene_customer_type" class="cell-textarea js-row-autosave"{% if item.admin_dispatch_locked %} readonly{% endif %}>{{ item.scene_customer_type }}</textarea>
+                        <textarea name="customer_pain_focus" class="cell-textarea js-row-autosave"{% if item.admin_dispatch_locked %} readonly{% endif %}>{{ item.customer_pain_focus }}</textarea>
+                        <textarea name="customer_search_direction" class="cell-textarea js-row-autosave"{% if item.admin_dispatch_locked %} readonly{% endif %}>{{ item.customer_search_direction }}</textarea>
+                        <textarea name="corpus_optimization_goal" class="cell-textarea js-row-autosave"{% if item.admin_dispatch_locked %} readonly{% endif %}>{{ item.corpus_optimization_goal }}</textarea>
+                        <textarea name="content_emphasis" class="cell-textarea js-row-autosave"{% if item.admin_dispatch_locked %} readonly{% endif %}>{{ item.content_emphasis }}</textarea>
+                        <textarea name="corpus_writing_dimension" class="cell-textarea js-row-autosave"{% if item.admin_dispatch_locked %} readonly{% endif %}>{{ item.corpus_writing_dimension }}</textarea>
+                        <textarea name="llm_prompt" class="cell-textarea js-row-autosave"{% if item.admin_dispatch_locked %} readonly{% endif %}>{{ item.llm_prompt }}</textarea>
+                    </form>
+                    <div class="op-group cq-op-group-stack cq-assign-select-wrap">
+                            <select id="cq-assign-{{ item.id }}" name="assign_user_id" class="form-select form-select-sm cq-assign-select" aria-label="选择派发员工" title="选择要派发的员工（需在「操作」列点击「派发给员工」完成派发）"{% if item.admin_dispatch_locked %} disabled{% endif %}>
+                                <option value="">请选择员工{% if item.assigned_to %}（当前：{{ item.assigned_to.username }}）{% endif %}</option>
+                                {% for u in dispatch_user_options %}
+                                <option value="{{ u.pk }}"{% if item.assigned_to_id == u.pk %} selected{% endif %}>{{ u.username }}</option>
+                                {% endfor %}
+                            </select>
+                    </div>
+                </td>
+                <td class="cell-actions cq-actions-cell">
+                    <div class="cq-actions-stack d-grid gap-1">
+                        <button type="button" class="btn btn-primary btn-sm js-cq-dispatch-btn"{% if item.admin_dispatch_locked %} disabled title="请先点击「修改工作内容」解锁"{% endif %}>派发给员工</button>
+                        <form method="post" class="mb-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="unlock_admin_dispatch_row">
+                            <input type="hidden" name="question_id" value="{{ item.id }}">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm w-100"{% if not item.admin_dispatch_locked %} disabled title="当前未锁定，可直接编辑或派发"{% endif %}>修改工作内容</button>
+                        </form>
+                        <form method="post" class="mb-0" onsubmit="return confirm('确定要删除该条目吗？');">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="question_id" value="{{ item.id }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm w-100 delete-btn">删除该条目</button>
+                        </form>
+                    </div>
+                </td>
+                {# 管理员：末端列顺序为「返回例图」「返回链接」（与用户页列顺序不同）；链接列可点击新开页面 #}
+                <td class="cq-staff-cell cq-staff-img-cell cq-staff-cell--admin-mirror">
+                    {% if item.staff_return_sample_image_for_admin %}
+                        <div class="cq-staff-img-preview mb-2">
+                            <a href="{{ item.staff_return_sample_image_for_admin.url }}" target="_blank" rel="noopener" title="查看大图">
+                                <img src="{{ item.staff_return_sample_image_for_admin.url }}" alt="返回例图" class="cq-staff-sample-thumb">
+                            </a>
+                        </div>
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td class="cq-staff-cell cq-staff-link-cell cq-staff-cell--admin-mirror">
+                    <div class="cq-staff-row-form">
+                        {% if item.staff_return_link_for_admin %}
+                            <div class="form-control form-control-sm cq-staff-link-textarea cq-staff-link-url-display cq-staff-return-display--linkified">{{ item.staff_return_link_for_admin|cq_urlize_multiline }}</div>
+                        {% else %}
+                            <div class="form-control form-control-sm cq-staff-link-textarea cq-staff-link-url-display cq-staff-link-url-display--empty"><span class="text-muted">—</span></div>
+                        {% endif %}
+                    </div>
+                </td>
+                <td class="cell-readonly cq-return-link-status-cell" data-cq-qid="{{ item.id }}">
+                    <span class="cq-return-link-status cq-return-link-status--pending text-muted">检测中</span>
+                </td>
+            </tr>
+            {% endwith %}
+            {% endif %}
+            {% empty %}
+            <tr class="row-empty-tips">
+                <td colspan="11" class="empty-tip">{% if search_query %}没有符合条件的问法示例{% elif filter_client %}该客户下暂无问法示例{% elif cq_sheet_readonly %}暂无派发给您的问法示例。{% else %}暂无问法示例数据，可点下方＋在表格中插入空行。{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="sheet-scroll-hint">列较多时，可在下方区域左右滑动或使用 Shift+滚轮横向滚动。</p>
+{% if not cq_sheet_readonly and filter_client_id %}
+<div class="sheet-add-bar">
+    <button type="button" class="sheet-add-icon" id="btn-add-row-below" title="在表格中插入空行" aria-label="在表格中插入空行">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+    </button>
+</div>
+{% endif %}
+{% include 'core/pagination.html' %}
+{% if not cq_sheet_readonly and filter_client %}
+<p class="sheet-hint sheet-hint--below-sheet"><strong>「派发」</strong>列选择员工后，须在右侧<strong>「操作」</strong>列点击<strong>「派发给员工」</strong>完成派发：派发成功后本条对员工可见且<strong>管理员侧锁定不可改</strong>（只读）；需改动时点<strong>「修改工作内容」</strong>解锁，改完后须再次<strong>「派发给员工」</strong>同步。「文本发布」「视频发布」「发布平台」「工作时间」等规则不变；锁定期间不可编辑发布文件或更改发布平台。「文本发布」「视频发布」按<strong>条目（行）</strong>各自保存；「发布平台」在<strong>视频发布</strong>与<strong>工作时间</strong>之间通过下拉选择（须在搜索栏旁<strong>配置发布平台</strong>维护选项）。表格底部<strong>「+」</strong>新建行为空白条目。可使用<strong>「筛选工作时间」</strong>按<strong>具体日期</strong>筛选「工作时间」列已设定的条目。表格<strong>最末两列</strong>为「返回例图」「返回链接」。当前所选客户为 <strong>{{ filter_client.name }}</strong>。</p>
+{% endif %}
+{% if cq_sheet_readonly and filter_client %}
+<p class="sheet-hint sheet-hint--below-sheet">仅展示管理员<strong>派发给当前账号</strong>、且属于<strong>当前所选客户</strong>的条目。「文本内容」「视频内容」为<strong>本条派发条目各自上传</strong>的文件，您<strong>仅可下载</strong>。<strong>「派发时间」</strong>列为管理员派发本条的时间；<strong>「工作时间」</strong>为管理员设定的期望完成日期。<strong>「发布平台」</strong>列在「视频内容」之后，由管理员选定，您<strong>仅可查看</strong>（与其它条目数据同属一条记录）。可使用<strong>「筛选工作时间」</strong>按<strong>具体日期</strong>只看该天的条目（仅匹配已设定工作时间的行）；不需要筛选时点<strong>「全部日期」</strong>。其后依次为「返回链接」「返回例图」「<strong>操作</strong>」：返回链接与返回例图为<strong>您本地的草稿</strong>（链接会短时自动保存，切换单元格时也会保存；例图在选择文件或勾选清除后即写入草稿）。<strong>仅在「操作」列点击「上传」后</strong>，管理员才能在派发列表中看到本条对应的返回链接与返回例图；上传后草稿锁定，须点击<strong>「编辑」</strong>解锁后方可再改，修改完成后请再次<strong>「上传」</strong>以同步给管理员。其余列为只读。可通过<strong>选择客户</strong>切换客户，亦可用搜索。当前客户为 <strong>{{ filter_client.name }}</strong>。表格较宽时可横向滚动查看全部列。</p>
+{% endif %}
+{% endif %}
+</div>
+
+{% if not cq_sheet_readonly %}
+<div id="uploadQuestionModal" class="app-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="uploadQuestionModalTitle">
+    <div class="app-modal-panel" onclick="event.stopPropagation();">
+        <div class="app-modal-header">
+            <h3 id="uploadQuestionModalTitle">上传问法示例</h3>
+            <button type="button" class="app-modal-close" onclick="closeModal('uploadQuestionModal')" aria-label="关闭">&times;</button>
+        </div>
+        <div class="app-modal-body">
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="from_modal" value="1">
+                {% if filter_client %}
+                {{ upload_form.client }}
+                {% else %}
+                <div class="app-modal-form-group">
+                    <label for="{{ upload_form.client.id_for_label }}">客户</label>
+                    {{ upload_form.client }}
+                    {% if upload_form.client.errors %}<ul class="form-errorlist">{% for e in upload_form.client.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                {% endif %}
+                {% if upload_form.client.errors and filter_client %}<ul class="form-errorlist">{% for e in upload_form.client.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                <div class="app-modal-form-group cq-modal-biz-doc-group">
+                    <label for="{{ upload_form.business_kb_document.id_for_label }}">业务知识库选择（文档名称）</label>
+                    {{ upload_form.business_kb_document }}
+                    {% if upload_form.business_kb_document.errors %}<ul class="form-errorlist">{% for e in upload_form.business_kb_document.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ upload_form.business_product.id_for_label }}">业务/产品</label>
+                    {{ upload_form.business_product }}
+                    {% if upload_form.business_product.errors %}<ul class="form-errorlist">{% for e in upload_form.business_product.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="id_question_text">问法示例</label>
+                    {{ upload_form.question_text }}
+                    {% if upload_form.question_text.errors %}<ul class="form-errorlist">{% for e in upload_form.question_text.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ upload_form.scope_dimension.id_for_label }}">涉及维度</label>
+                    {{ upload_form.scope_dimension }}
+                    {% if upload_form.scope_dimension.errors %}<ul class="form-errorlist">{% for e in upload_form.scope_dimension.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ upload_form.scene_customer_type.id_for_label }}">场景/客群类型</label>
+                    {{ upload_form.scene_customer_type }}
+                    {% if upload_form.scene_customer_type.errors %}<ul class="form-errorlist">{% for e in upload_form.scene_customer_type.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ upload_form.customer_pain_focus.id_for_label }}">客户痛点/关注点</label>
+                    {{ upload_form.customer_pain_focus }}
+                    {% if upload_form.customer_pain_focus.errors %}<ul class="form-errorlist">{% for e in upload_form.customer_pain_focus.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ upload_form.customer_search_direction.id_for_label }}">客户寻找方向</label>
+                    {{ upload_form.customer_search_direction }}
+                    {% if upload_form.customer_search_direction.errors %}<ul class="form-errorlist">{% for e in upload_form.customer_search_direction.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ upload_form.corpus_optimization_goal.id_for_label }}">语料内容优化目标</label>
+                    {{ upload_form.corpus_optimization_goal }}
+                    {% if upload_form.corpus_optimization_goal.errors %}<ul class="form-errorlist">{% for e in upload_form.corpus_optimization_goal.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ upload_form.content_emphasis.id_for_label }}">内容侧重方向</label>
+                    {{ upload_form.content_emphasis }}
+                    {% if upload_form.content_emphasis.errors %}<ul class="form-errorlist">{% for e in upload_form.content_emphasis.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ upload_form.corpus_writing_dimension.id_for_label }}">语料内容撰写维度</label>
+                    {{ upload_form.corpus_writing_dimension }}
+                    {% if upload_form.corpus_writing_dimension.errors %}<ul class="form-errorlist">{% for e in upload_form.corpus_writing_dimension.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-form-group">
+                    <label for="{{ upload_form.llm_prompt.id_for_label }}">大模型提示词</label>
+                    {{ upload_form.llm_prompt }}
+                    {% if upload_form.llm_prompt.errors %}<ul class="form-errorlist">{% for e in upload_form.llm_prompt.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <div class="app-modal-actions">
+                    <button type="button" class="btn btn-outline-secondary" onclick="closeModal('uploadQuestionModal')">取消</button>
+                    <button type="submit" class="btn btn-primary">上传</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<div id="cqDispatchNeedsAccessModal" class="app-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cqDispatchNeedsAccessTitle">
+    <div class="app-modal-panel" onclick="event.stopPropagation();">
+        <div class="app-modal-header">
+            <h3 id="cqDispatchNeedsAccessTitle">需要先授权</h3>
+            <button type="button" class="app-modal-close" onclick="closeModal('cqDispatchNeedsAccessModal')" aria-label="关闭">&times;</button>
+        </div>
+        <div class="app-modal-body">
+            <p id="cqDispatchNeedsAccessText" class="mb-3"></p>
+            <p class="small text-muted mb-3">在「客户管理」为该客户勾选该员工，或在「用户管理」为该员工勾选该客户，两者同步。</p>
+            <div class="app-modal-actions flex-wrap gap-2">
+                <a href="{% url 'client_management' %}" class="btn btn-outline-primary btn-sm">前往客户管理</a>
+                <a href="{% url 'user_management' %}" class="btn btn-outline-primary btn-sm">前往用户管理</a>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('cqDispatchNeedsAccessModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="cqPublishPlatformConfigModal" class="app-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cqPublishPlatformConfigTitle">
+    <div class="app-modal-panel" onclick="event.stopPropagation();">
+        <div class="app-modal-header">
+            <h3 id="cqPublishPlatformConfigTitle">配置发布平台</h3>
+            <button type="button" class="app-modal-close" onclick="closeModal('cqPublishPlatformConfigModal')" aria-label="关闭">&times;</button>
+        </div>
+        <div class="app-modal-body">
+            <p class="small text-muted mb-3">下列名称将出现在表格「发布平台」列的下拉菜单中（例如小红书、百家号等）。可编辑或删除已有条目；删除后，已选该平台的条目将变为未选择。</p>
+            <ul id="cq-publish-platform-config-list" class="cq-platform-config-list list-unstyled mb-0">
+                {% for p in publish_platform_options %}
+                <li class="cq-platform-config-item d-flex align-items-center gap-2 py-2 border-bottom" data-platform-id="{{ p.id }}">
+                    <div class="cq-platform-config-view d-flex align-items-center justify-content-between gap-2 flex-grow-1 min-w-0">
+                        <span class="cq-platform-config-name text-break">{{ p.name }}</span>
+                        <div class="d-flex gap-1 flex-shrink-0">
+                            <button type="button" class="btn btn-outline-secondary btn-sm cq-platform-config-edit">编辑</button>
+                            <button type="button" class="btn btn-outline-danger btn-sm cq-platform-config-delete">删除</button>
+                        </div>
+                    </div>
+                    <div class="cq-platform-config-edit-row d-none flex-grow-1 min-w-0">
+                        <div class="d-flex align-items-center gap-2">
+                        <input type="text" class="form-control form-control-sm cq-platform-config-edit-input flex-grow-1" maxlength="100" value="{{ p.name }}" autocomplete="off">
+                        <button type="button" class="btn btn-primary btn-sm cq-platform-config-save flex-shrink-0">保存</button>
+                        <button type="button" class="btn btn-secondary btn-sm cq-platform-config-cancel flex-shrink-0">取消</button>
+                        </div>
+                    </div>
+                </li>
+                {% empty %}
+                <li class="text-muted small py-2" id="cq-publish-platform-config-empty">暂无选项，请在下方添加。</li>
+                {% endfor %}
+            </ul>
+            <form id="cq-publish-platform-add-form" class="cq-platform-config-add mt-3 mb-0">
+                {% csrf_token %}
+                <label class="form-label small mb-1" for="cq-new-publish-platform-name">新增平台名称</label>
+                <div class="d-flex gap-2 flex-wrap align-items-stretch">
+                    <input id="cq-new-publish-platform-name" type="text" name="name" class="form-control form-control-sm flex-grow-1" maxlength="100" placeholder="例如：小红书" autocomplete="off" required>
+                    <button type="submit" class="btn btn-primary btn-sm flex-shrink-0">添加</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block extra_js %}
+{% if cq_sheet_readonly and filter_client %}
+<script>
+try { if (history.scrollRestoration) history.scrollRestoration = 'manual'; } catch (e) {}
+(function () {
+    var pageUrl = window.location.pathname + window.location.search;
+    function getCsrfToken() {
+        var el = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        return el ? el.value : '';
+    }
+    function escAttr(s) {
+        return String(s === undefined || s === null ? '' : s)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;');
+    }
+    function updateStaffImgCell(formId, imageUrl) {
+        var form = document.getElementById(formId);
+        if (!form) return;
+        var row = form.closest('tr');
+        if (!row) return;
+        var cell = row.querySelector('.cq-staff-img-cell');
+        if (!cell) return;
+        var old = cell.querySelector('.cq-staff-img-preview');
+        if (imageUrl) {
+            var wrap = document.createElement('div');
+            wrap.className = 'cq-staff-img-preview mb-2';
+            var a = document.createElement('a');
+            a.href = imageUrl;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.title = '查看大图';
+            var img = document.createElement('img');
+            img.src = imageUrl;
+            img.alt = '返回例图';
+            img.className = 'cq-staff-sample-thumb';
+            a.appendChild(img);
+            wrap.appendChild(a);
+            var actions = cell.querySelector('.cq-staff-img-actions');
+            var fileIn = cell.querySelector('.cq-staff-file-input');
+            if (old) old.replaceWith(wrap);
+            else if (actions) cell.insertBefore(wrap, actions);
+            else if (fileIn && fileIn.closest('.cq-staff-img-actions'))
+                cell.insertBefore(wrap, fileIn.closest('.cq-staff-img-actions'));
+            else if (fileIn && fileIn.parentNode) cell.insertBefore(wrap, fileIn.parentNode);
+            else cell.appendChild(wrap);
+        } else if (old) {
+            old.remove();
+        }
+    }
+    function syncClearCheckbox(formId, hasImage) {
+        var form = document.getElementById(formId);
+        if (!form) return;
+        var cell = form.closest('tr').querySelector('.cq-staff-img-cell');
+        if (!cell) return;
+        var lab = cell.querySelector('.cq-staff-clear-wrap');
+        var actions = cell.querySelector('.cq-staff-img-actions');
+        if (hasImage) {
+            if (!lab && actions) {
+                lab = document.createElement('label');
+                lab.className = 'btn btn-outline-danger btn-sm cq-staff-clear-wrap mb-0';
+                lab.innerHTML =
+                    '<input type="checkbox" name="clear_staff_sample_image" value="1" form="' +
+                    escAttr(formId) +
+                    '" class="cq-staff-clear-cb visually-hidden"><span>清除已上传图片</span>';
+                actions.appendChild(lab);
+            }
+        } else if (lab) {
+            lab.remove();
+        }
+    }
+    function rowStaffLocked(form) {
+        var row = form.closest('tr');
+        return !!(row && row.getAttribute('data-cq-staff-locked') === '1');
+    }
+    function staffSubmit(form) {
+        if (!form || !form.id) return Promise.resolve(false);
+        if (rowStaffLocked(form)) {
+            return Promise.resolve(false);
+        }
+        var fd = new FormData(form);
+        fd.set('cq_ajax', '1');
+        var csrf = form.querySelector('[name="csrfmiddlewaretoken"]');
+        var csrfVal = csrf ? csrf.value : getCsrfToken();
+        return fetch(pageUrl, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfVal,
+            },
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return { ok: false, error: '响应无效' };
+                });
+            })
+            .then(function (data) {
+                if (data && data.ok) {
+                    var ta = form.querySelector('textarea[name="staff_return_link"]');
+                    if (ta && data.staff_return_link !== undefined) {
+                        ta.value = data.staff_return_link;
+                        ta.setAttribute('data-initial', data.staff_return_link);
+                    }
+                    updateStaffImgCell(form.id, data.image_url || '');
+                    syncClearCheckbox(form.id, !!data.image_url);
+                    return true;
+                }
+                if (data && data.error) window.alert(data.error);
+                return false;
+            })
+            .catch(function () {
+                window.alert('网络错误');
+                return false;
+            });
+    }
+    var debounceMs = 450;
+    document.querySelectorAll('.cq-staff-row-form').forEach(function (form) {
+        var ta = form.querySelector('textarea[name="staff_return_link"]');
+        if (!ta) return;
+        var timer = null;
+        function saveLinkIfDirty() {
+            if (ta.readOnly) return;
+            var ini = ta.getAttribute('data-initial') || '';
+            if (ta.value === ini) return;
+            staffSubmit(form);
+        }
+        ta.setAttribute('data-initial', ta.value);
+        ta.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(saveLinkIfDirty, debounceMs);
+        });
+        ta.addEventListener('blur', function () {
+            clearTimeout(timer);
+            saveLinkIfDirty();
+        });
+    });
+    var root = document.getElementById('cq-page-root');
+    if (root) {
+        root.addEventListener(
+            'change',
+            function (e) {
+                var t = e.target;
+                if (!t.matches) return;
+                if (t.matches('.cq-staff-file-input')) {
+                    if (!t.files || !t.files.length) return;
+                    var fid = t.getAttribute('form');
+                    var form = fid ? document.getElementById(fid) : null;
+                    if (!form || rowStaffLocked(form)) return;
+                    staffSubmit(form).then(function (ok) {
+                        if (ok) t.value = '';
+                    });
+                    return;
+                }
+                if (t.matches('.cq-staff-clear-cb')) {
+                    if (!t.checked) return;
+                    var fid2 = t.getAttribute('form');
+                    var form2 = fid2 ? document.getElementById(fid2) : null;
+                    if (!form2 || rowStaffLocked(form2)) return;
+                    staffSubmit(form2).then(function (ok) {
+                        if (ok) t.checked = false;
+                    });
+                }
+            },
+            true
+        );
+    }
+})();
+</script>
+{% else %}
+<script>
+try {
+    if (history.scrollRestoration) history.scrollRestoration = 'manual';
+} catch (e) {}
+function openModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.add('is-open');
+}
+function closeModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.remove('is-open');
+}
+document.querySelectorAll('.app-modal-overlay').forEach(function (overlay) {
+    overlay.addEventListener('click', function () { closeModal(overlay.id); });
+});
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        closeModal('uploadQuestionModal');
+        closeModal('cqDispatchNeedsAccessModal');
+        closeModal('cqPublishPlatformConfigModal');
+    }
+});
+(function initOpenModalsOnLoad() {
+    var root = document.getElementById('cq-page-root');
+    if (root && root.getAttribute('data-open-upload-modal') === '1') {
+        openModal('uploadQuestionModal');
+    }
+})();
+function getCsrfToken() {
+    var el = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    return el ? el.value : '';
+}
+function cqSnapshotAssignSelect(sel) {
+    if (!sel || !sel.matches || !sel.matches('select.cq-assign-select')) return;
+    sel.setAttribute('data-cq-prev-sel', sel.value || '');
+}
+function cqRevertAssignSelect(sel) {
+    if (!sel || !sel.hasAttribute('data-cq-prev-sel')) return;
+    sel.value = sel.getAttribute('data-cq-prev-sel') || '';
+}
+(function initAssignSelectSnapshot() {
+    var root = document.getElementById('cq-page-root');
+    if (!root || root.getAttribute('data-cq-readonly') === '1') return;
+    root.querySelectorAll('select.cq-assign-select').forEach(cqSnapshotAssignSelect);
+})();
+(function initAssignSelectChangeSnapshot() {
+    var root = document.getElementById('cq-page-root');
+    if (!root || root.getAttribute('data-cq-readonly') === '1') return;
+    root.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t && t.matches && t.matches('select.cq-assign-select')) cqSnapshotAssignSelect(t);
+    });
+})();
+(function initDispatchStaffButton() {
+    var root = document.getElementById('cq-page-root');
+    if (!root || root.getAttribute('data-cq-readonly') === '1') return;
+    root.addEventListener('click', function (e) {
+        var btn = e.target.closest('.js-cq-dispatch-btn');
+        if (!btn || btn.disabled) return;
+        var row = btn.closest('tr');
+        if (!row || row.classList.contains('cq-row-admin-locked')) return;
+        var sel = row.querySelector('select.cq-assign-select');
+        var uid = sel && sel.value ? String(sel.value).trim() : '';
+        if (!uid) {
+            window.alert('请先在「派发」列选择要派发的员工');
+            return;
+        }
+        var qid = row.getAttribute('data-cq-qid');
+        if (!qid) return;
+        var csrfVal = getCsrfToken();
+        if (!csrfVal) {
+            window.alert('无法获取安全令牌，请刷新页面');
+            return;
+        }
+        btn.disabled = true;
+        var fd = new FormData();
+        fd.append('csrfmiddlewaretoken', csrfVal);
+        fd.append('action', 'assign_employee');
+        fd.append('question_id', qid);
+        fd.append('assign_user_id', uid);
+        fd.append('cq_ajax', '1');
+        var wdPick = row.querySelector('input[type="date"].cq-work-date-input');
+        var wdVal = wdPick && (wdPick.value || '').trim();
+        if (wdVal) fd.append('work_date', wdVal);
+        var url = window.location.pathname + window.location.search;
+        fetch(url, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfVal,
+            },
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return { ok: false, error: '响应无效' };
+                });
+            })
+            .then(function (data) {
+                btn.disabled = false;
+                if (data && data.ok) {
+                    if (typeof window.preserveScrollForNextLoad === 'function') window.preserveScrollForNextLoad();
+                    window.location.reload();
+                    return;
+                }
+                cqRevertAssignSelect(sel);
+                if (data && data.needs_staff_access) {
+                    var p = document.getElementById('cqDispatchNeedsAccessText');
+                    if (p) p.textContent = data.error || '该员工暂无此客户的分发权限。';
+                    openModal('cqDispatchNeedsAccessModal');
+                    return;
+                }
+                window.alert(data && data.error ? data.error : '派发失败');
+            })
+            .catch(function () {
+                btn.disabled = false;
+                window.alert('网络错误');
+            });
+    });
+})();
+(function initPublishPlatformPickers() {
+    var root = document.getElementById('cq-page-root');
+    if (!root || root.getAttribute('data-cq-readonly') === '1') return;
+
+    root.querySelectorAll('.cq-platform-picker[data-cq-platform-locked="1"]').forEach(function (d) {
+        var sum = d.querySelector('summary');
+        if (!sum) return;
+        sum.addEventListener('click', function (e) {
+            e.preventDefault();
+            d.open = false;
+        });
+    });
+
+    root.querySelectorAll('.cq-platform-picker').forEach(function (d) {
+        if (d.getAttribute('data-cq-platform-locked') === '1') return;
+        d.addEventListener('toggle', function () {
+            if (!d.open) return;
+            root.querySelectorAll('.cq-platform-picker').forEach(function (o) {
+                if (o !== d && o.open) o.open = false;
+            });
+        });
+    });
+
+    document.addEventListener(
+        'click',
+        function (e) {
+            if (e.target.closest('.cq-platform-picker')) return;
+            root.querySelectorAll('.cq-platform-picker[open]').forEach(function (d) {
+                d.open = false;
+            });
+        },
+        true
+    );
+
+    root.addEventListener('click', function (e) {
+        var opt = e.target.closest('.cq-platform-option');
+        if (!opt) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var picker = opt.closest('.cq-platform-picker');
+        if (!picker || picker.getAttribute('data-cq-platform-locked') === '1') return;
+        var qid = picker.getAttribute('data-cq-qid');
+        if (!qid) return;
+        var pid = opt.getAttribute('data-platform-id') || '';
+        var csrfVal = getCsrfToken();
+        if (!csrfVal) {
+            window.alert('无法获取安全令牌，请刷新页面');
+            return;
+        }
+        var fd = new FormData();
+        fd.append('csrfmiddlewaretoken', csrfVal);
+        fd.append('action', 'save_publish_platform');
+        fd.append('question_id', qid);
+        fd.append('publish_platform_id', pid);
+        fd.append('cq_ajax', '1');
+        var pageUrl = window.location.pathname + window.location.search;
+        fetch(pageUrl, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfVal,
+            },
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return { ok: false, error: '响应无效' };
+                });
+            })
+            .then(function (data) {
+                if (data && data.ok) {
+                    var lab = picker.querySelector('summary .cq-platform-picker-label');
+                    if (lab) {
+                        var hasLabel = !!(data.label && String(data.label).trim());
+                        lab.textContent = hasLabel ? String(data.label).trim() : '选择平台';
+                        lab.classList.toggle('cq-platform-picker-placeholder', !hasLabel);
+                        lab.classList.toggle('text-muted', !hasLabel);
+                    }
+                    picker.open = false;
+                    return;
+                }
+                window.alert(data && data.error ? data.error : '保存失败');
+            })
+            .catch(function () {
+                window.alert('网络错误');
+            });
+    });
+})();
+(function initPublishPlatformConfigModal() {
+    var modal = document.getElementById('cqPublishPlatformConfigModal');
+    var form = document.getElementById('cq-publish-platform-add-form');
+    if (!modal || !form) return;
+
+    function postPlatformAction(fd) {
+        var csrfVal = getCsrfToken();
+        if (!csrfVal) {
+            window.alert('无法获取安全令牌，请刷新页面');
+            return Promise.resolve(false);
+        }
+        fd.append('csrfmiddlewaretoken', csrfVal);
+        fd.append('cq_ajax', '1');
+        var url = window.location.pathname + window.location.search;
+        return fetch(url, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfVal,
+            },
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return { ok: false, error: '响应无效' };
+                });
+            })
+            .then(function (data) {
+                if (data && data.ok) {
+                    if (typeof window.preserveScrollForNextLoad === 'function') window.preserveScrollForNextLoad();
+                    window.location.reload();
+                    return true;
+                }
+                window.alert(data && data.error ? data.error : '操作失败');
+                return false;
+            })
+            .catch(function () {
+                window.alert('网络错误');
+                return false;
+            });
+    }
+
+    function exitEditMode(li, revert) {
+        var view = li.querySelector('.cq-platform-config-view');
+        var editRow = li.querySelector('.cq-platform-config-edit-row');
+        var inp = li.querySelector('.cq-platform-config-edit-input');
+        var nameSpan = li.querySelector('.cq-platform-config-name');
+        if (!view || !editRow) return;
+        if (revert && inp && nameSpan) {
+            inp.value = nameSpan.textContent.trim();
+        }
+        view.classList.remove('d-none');
+        editRow.classList.add('d-none');
+    }
+
+    function exitAllEditModes() {
+        modal.querySelectorAll('.cq-platform-config-item').forEach(function (li) {
+            exitEditMode(li, true);
+        });
+    }
+
+    function enterEditMode(li) {
+        exitAllEditModes();
+        var view = li.querySelector('.cq-platform-config-view');
+        var editRow = li.querySelector('.cq-platform-config-edit-row');
+        var inp = li.querySelector('.cq-platform-config-edit-input');
+        var nameSpan = li.querySelector('.cq-platform-config-name');
+        if (!view || !editRow || !inp) return;
+        inp.value = nameSpan ? nameSpan.textContent.trim() : '';
+        view.classList.add('d-none');
+        editRow.classList.remove('d-none');
+        inp.focus();
+        inp.select();
+    }
+
+    function savePlatformEdit(li) {
+        var pid = li.getAttribute('data-platform-id');
+        var inp = li.querySelector('.cq-platform-config-edit-input');
+        var name = inp && inp.value ? String(inp.value).trim() : '';
+        if (!pid) return;
+        if (!name) {
+            window.alert('请输入平台名称');
+            return;
+        }
+        var fd = new FormData();
+        fd.append('action', 'edit_publish_platform');
+        fd.append('platform_id', pid);
+        fd.append('name', name);
+        postPlatformAction(fd);
+    }
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var inp = document.getElementById('cq-new-publish-platform-name');
+        var name = inp && inp.value ? String(inp.value).trim() : '';
+        if (!name) {
+            window.alert('请输入平台名称');
+            return;
+        }
+        var fd = new FormData();
+        fd.append('action', 'add_publish_platform');
+        fd.append('name', name);
+        postPlatformAction(fd);
+    });
+
+    var modalBody = modal.querySelector('.app-modal-body');
+    if (!modalBody) return;
+
+    modalBody.addEventListener('click', function (e) {
+        var editBtn = e.target.closest('.cq-platform-config-edit');
+        if (editBtn) {
+            var li = editBtn.closest('[data-platform-id]');
+            if (li) enterEditMode(li);
+            return;
+        }
+        var cancelBtn = e.target.closest('.cq-platform-config-cancel');
+        if (cancelBtn) {
+            var li = cancelBtn.closest('[data-platform-id]');
+            if (li) exitEditMode(li, true);
+            return;
+        }
+        var saveBtn = e.target.closest('.cq-platform-config-save');
+        if (saveBtn) {
+            var li = saveBtn.closest('[data-platform-id]');
+            if (li) savePlatformEdit(li);
+            return;
+        }
+        var btn = e.target.closest('.cq-platform-config-delete');
+        if (!btn) return;
+        var li = btn.closest('[data-platform-id]');
+        var pid = li ? li.getAttribute('data-platform-id') : '';
+        if (!pid) return;
+        if (!window.confirm('确定删除该平台选项？已选用该平台的条目将变为「未选择」。')) return;
+        var fd = new FormData();
+        fd.append('action', 'delete_publish_platform');
+        fd.append('platform_id', pid);
+        postPlatformAction(fd);
+    });
+
+    modalBody.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        var inp = e.target.closest('.cq-platform-config-edit-input');
+        if (!inp) return;
+        e.preventDefault();
+        var li = inp.closest('[data-platform-id]');
+        if (li) savePlatformEdit(li);
+    });
+})();
+(function initPublishAssetsAutosave() {
+    var root = document.getElementById('cq-page-root');
+    if (!root || root.getAttribute('data-cq-readonly') === '1') return;
+
+    function cqBasenameFromPublishUrl(u) {
+        if (!u || typeof u !== 'string') return '';
+        try {
+            var path = new URL(u, window.location.origin).pathname;
+            var seg = path.split('/').filter(Boolean).pop();
+            return seg ? decodeURIComponent(seg) : '';
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function cqUpdatePublishCell(td, url, kind, displayName) {
+        var wrap = td.querySelector('.cq-publish-current-file');
+        var actionsRow = td.querySelector('.cq-publish-actions-row');
+        var cbWrap = td.querySelector('.cq-publish-clear-wrap');
+        var fileIn = td.querySelector('.cq-publish-file-input');
+        var form = td.querySelector('.cq-publish-upload-form');
+        var fileLabel = form ? form.querySelector('label.cq-publish-file-btn') : null;
+        var clearName = kind === 'text' ? 'clear_publish_text' : 'clear_publish_video';
+        if (url) {
+            if (!actionsRow) {
+                actionsRow = document.createElement('div');
+                actionsRow.className = 'cq-publish-actions-row';
+                if (form && fileLabel && fileLabel.parentNode === form) {
+                    form.insertBefore(actionsRow, fileLabel);
+                    actionsRow.appendChild(fileLabel);
+                } else if (form) {
+                    form.appendChild(actionsRow);
+                }
+            } else if (fileLabel && fileLabel.parentNode !== actionsRow) {
+                actionsRow.appendChild(fileLabel);
+            }
+            if (!wrap) {
+                wrap = document.createElement('div');
+                wrap.className = 'cq-publish-current-file mb-2';
+                if (form && actionsRow && actionsRow.parentNode === form) {
+                    form.insertBefore(wrap, actionsRow);
+                } else if (form && fileLabel) {
+                    form.insertBefore(wrap, fileLabel);
+                } else if (form) {
+                    form.insertBefore(wrap, form.firstChild);
+                }
+            }
+            wrap.style.display = '';
+            var fname = displayName || cqBasenameFromPublishUrl(url);
+            var nameEl = wrap.querySelector('.cq-publish-file-name');
+            if (!nameEl) {
+                nameEl = document.createElement('div');
+                nameEl.className = 'cq-publish-file-name text-break small fw-medium mb-1';
+                wrap.appendChild(nameEl);
+            }
+            nameEl.textContent = fname;
+            var btn = actionsRow ? actionsRow.querySelector('.cq-publish-dl-btn') : null;
+            if (!btn && actionsRow) {
+                btn = document.createElement('a');
+                btn.className = 'btn btn-outline-secondary btn-sm cq-publish-dl-btn';
+                btn.textContent = '下载';
+                btn.setAttribute('download', '');
+                actionsRow.appendChild(btn);
+            }
+            if (btn) {
+                btn.textContent = '下载';
+                btn.href = url;
+                btn.style.display = '';
+            }
+            if (!cbWrap && actionsRow && fileLabel && fileLabel.parentNode === actionsRow) {
+                cbWrap = document.createElement('label');
+                cbWrap.className = 'btn btn-outline-danger btn-sm cq-publish-clear-wrap mb-0';
+                cbWrap.innerHTML =
+                    '<input type="checkbox" name="' +
+                    clearName +
+                    '" value="1" class="cq-publish-clear-cb visually-hidden"><span>删除</span>';
+                actionsRow.appendChild(cbWrap);
+            }
+            if (cbWrap) cbWrap.style.display = '';
+            /* 下载 → 删除 → 选择文件 */
+            if (actionsRow && fileLabel && fileLabel.parentNode === actionsRow) {
+                if (cbWrap && cbWrap.parentNode === actionsRow) {
+                    actionsRow.insertBefore(cbWrap, fileLabel);
+                }
+                if (btn && btn.parentNode === actionsRow) {
+                    actionsRow.insertBefore(btn, cbWrap && cbWrap.parentNode === actionsRow ? cbWrap : fileLabel);
+                }
+            }
+        } else {
+            if (wrap) wrap.style.display = 'none';
+            var btnHide = td.querySelector('.cq-publish-dl-btn');
+            if (btnHide) btnHide.style.display = 'none';
+            if (cbWrap) cbWrap.remove();
+        }
+        var rowPub = td.closest('tr');
+        var lockedPub = rowPub && rowPub.classList.contains('cq-row-admin-locked');
+        if (fileIn) fileIn.disabled = !!lockedPub;
+        var clrCb = td.querySelector('.cq-publish-clear-cb');
+        if (clrCb) clrCb.disabled = !!lockedPub;
+        if (fileIn) fileIn.value = '';
+    }
+
+    function cqApplyPublishUrls(questionId, data) {
+        if (!data || questionId === undefined || questionId === null || questionId === '') return;
+        var textUrl = data.publish_text_url || '';
+        var videoUrl = data.publish_video_url || '';
+        var textFn = data.publish_text_filename || '';
+        var videoFn = data.publish_video_filename || '';
+        var qid = String(questionId);
+        root.querySelectorAll('td.cq-publish-upload-cell--text[data-cq-question-id="' + qid + '"]').forEach(function (td) {
+            cqUpdatePublishCell(td, textUrl, 'text', textFn);
+        });
+        root.querySelectorAll('td.cq-publish-upload-cell--video[data-cq-question-id="' + qid + '"]').forEach(function (td) {
+            cqUpdatePublishCell(td, videoUrl, 'video', videoFn);
+        });
+    }
+
+    function cqPublishSubmit(form) {
+        if (!form) return Promise.resolve(false);
+        var trPub = form.closest('tr');
+        if (trPub && trPub.classList.contains('cq-row-admin-locked')) {
+            window.alert('该行已派发锁定，请先点击「修改工作内容」。');
+            return Promise.resolve(false);
+        }
+        var td = form.closest('td');
+        var qInput = form.querySelector('input[name="question_id"]');
+        var questionId = qInput ? qInput.value : '';
+        if (!td || !questionId) return Promise.resolve(false);
+        var fd = new FormData(form);
+        fd.set('cq_ajax', '1');
+        var csrf = form.querySelector('[name="csrfmiddlewaretoken"]');
+        var csrfVal = csrf ? csrf.value : getCsrfToken();
+        var pageUrl = window.location.pathname + window.location.search;
+        return fetch(pageUrl, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfVal,
+            },
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return { ok: false, error: '响应无效' };
+                });
+            })
+            .then(function (data) {
+                if (data && data.ok && data.publish_text_url !== undefined && data.publish_video_url !== undefined) {
+                    cqApplyPublishUrls(questionId, data);
+                    return true;
+                }
+                if (data && data.error) window.alert(data.error);
+                return false;
+            })
+            .catch(function () {
+                window.alert('网络错误');
+                return false;
+            });
+    }
+
+    root.addEventListener(
+        'change',
+        function (e) {
+            var t = e.target;
+            if (!t.matches) return;
+            if (t.matches('.cq-publish-file-input')) {
+                if (!t.files || !t.files.length) return;
+                var form = t.closest('form.cq-publish-upload-form');
+                if (!form) return;
+                cqPublishSubmit(form);
+                return;
+            }
+            if (t.matches('.cq-publish-clear-cb')) {
+                if (!t.checked) return;
+                var form = t.closest('form.cq-publish-upload-form');
+                if (!form) return;
+                cqPublishSubmit(form).then(function (ok) {
+                    if (ok) t.checked = false;
+                });
+            }
+        },
+        true
+    );
+})();
+function cqFormatWorkDateZhFromIso(iso) {
+    var raw = String(iso === undefined || iso === null ? '' : iso).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw || '';
+    var parts = raw.split('-');
+    var y = parseInt(parts[0], 10);
+    var mo = parseInt(parts[1], 10);
+    var d = parseInt(parts[2], 10);
+    if (!y || !mo || !d || mo > 12 || d > 31) return raw;
+    return y + '年' + mo + '月' + d + '日';
+}
+function cqLockWorkDateCell(row, isoVal) {
+    if (!row || !isoVal) return;
+    var td = row.querySelector('td.cq-work-date-cell');
+    if (!td) return;
+    var zh = cqFormatWorkDateZhFromIso(isoVal);
+    if (!zh) return;
+    td.textContent = '';
+    var stack = document.createElement('div');
+    stack.className = 'cq-work-date-stack cq-work-date-stack--locked';
+    var inner = document.createElement('div');
+    inner.className = 'cq-work-date-fixed cq-work-date-shown';
+    inner.title = '工作日期已固定为本条数据';
+    inner.textContent = zh;
+    stack.appendChild(inner);
+    td.appendChild(stack);
+}
+function cqSyncWorkDateDisplayFromInput(inp) {
+    if (!inp || inp.tagName !== 'INPUT' || inp.type !== 'date') return;
+    var wrap = inp.closest('.cq-work-date-stack');
+    if (!wrap) return;
+    var shell = inp.closest('.cq-work-date-input-shell');
+    if (shell) {
+        shell.classList.toggle('cq-has-value', !!(inp.value || '').trim());
+    }
+    var box = wrap.querySelector('.cq-work-date-display');
+    if (!box) return;
+    var iso = (inp.value || '').trim();
+    box.textContent = '';
+    var sp = document.createElement('span');
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+        sp.className = 'cq-work-date-hint text-muted';
+        sp.textContent = '年/月/日';
+        box.appendChild(sp);
+        return;
+    }
+    var parts = iso.split('-');
+    var y = parseInt(parts[0], 10);
+    var mo = parseInt(parts[1], 10);
+    var d = parseInt(parts[2], 10);
+    if (!y || !mo || !d || mo > 12 || d > 31) {
+        sp.className = 'cq-work-date-hint text-muted';
+        sp.textContent = '年/月/日';
+        box.appendChild(sp);
+        return;
+    }
+    sp.className = 'cq-work-date-shown';
+    sp.textContent = y + '年' + mo + '月' + d + '日';
+    box.appendChild(sp);
+}
+function cqRefreshRowAutosaveInitials(form) {
+    var fid = form.id;
+    document.querySelectorAll('textarea.js-row-autosave, select.js-row-autosave, input[type="date"].js-row-autosave').forEach(function (el) {
+        var belongs =
+            (el.form && el.form.id === fid) ||
+            (el.tagName === 'INPUT' &&
+                el.type === 'date' &&
+                el.getAttribute('form') === fid);
+        if (!belongs) return;
+        el.setAttribute('data-initial', el.value);
+    });
+}
+function cqSubmitSaveRowAjax(form) {
+    if (!form || form.getAttribute('data-cq-saving') === '1') return;
+    var rowLocked = form.closest('tr');
+    if (rowLocked && rowLocked.classList.contains('cq-row-admin-locked')) return;
+    form.setAttribute('data-cq-saving', '1');
+    var fd = new FormData(form);
+    fd.set('cq_ajax', '1');
+    var row = form.closest('tr');
+    if (row) {
+        var wdIn = row.querySelector('input[type="date"].cq-work-date-input');
+        if (wdIn && wdIn.getAttribute('form') === form.id) {
+            fd.set('work_date', wdIn.value || '');
+        }
+    }
+    var csrfInForm = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    var csrfVal = csrfInForm ? csrfInForm.value : getCsrfToken();
+    fetch(form.action || window.location.href, {
+        method: 'POST',
+        body: fd,
+        credentials: 'include',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': csrfVal,
+        },
+    })
+        .then(function (r) {
+            return r.text().then(function (text) {
+                var data = null;
+                var trimmed = (text || '').trim();
+                if (trimmed.charAt(0) === '{' || trimmed.charAt(0) === '[') {
+                    try {
+                        data = JSON.parse(trimmed);
+                    } catch (e1) {
+                        data = null;
+                    }
+                }
+                return { okHttp: r.ok, status: r.status, data: data, rawLen: trimmed.length };
+            });
+        })
+        .then(function (result) {
+            form.removeAttribute('data-cq-saving');
+            if (result.okHttp && result.data && result.data.ok === true) {
+                var rowOk = form.closest('tr');
+                if (rowOk && Object.prototype.hasOwnProperty.call(result.data, 'work_date')) {
+                    var wdStr = result.data.work_date ? String(result.data.work_date).trim() : '';
+                    if (wdStr) {
+                        var hadPicker = rowOk.querySelector('input[type="date"].cq-work-date-input');
+                        if (
+                            hadPicker &&
+                            hadPicker.getAttribute('form') === form.id
+                        ) {
+                            cqLockWorkDateCell(rowOk, wdStr);
+                        }
+                    } else {
+                        var wdSync = rowOk.querySelector('input[type="date"].cq-work-date-input');
+                        if (wdSync && wdSync.getAttribute('form') === form.id) {
+                            wdSync.value = '';
+                            cqSyncWorkDateDisplayFromInput(wdSync);
+                        }
+                    }
+                }
+                cqRefreshRowAutosaveInitials(form);
+                return;
+            }
+            var msg = '保存失败';
+            if (result.status === 403) {
+                msg = '校验失败（403），请刷新页面后再试';
+            } else if (result.status === 302 || result.status === 301) {
+                msg = '请求被重定向，若持续出现请刷新页面或重新登录';
+            } else if (!result.data || result.rawLen === 0) {
+                msg =
+                    '服务器返回非 JSON（可能是会话失效或未登录）。请刷新页面后重试；若仍失败请联系管理员。';
+            } else if (result.data.error) {
+                msg = result.data.error;
+            } else if (result.data.errors) {
+                msg = JSON.stringify(result.data.errors);
+            }
+            if (typeof console !== 'undefined' && console.warn) console.warn('[内容派发]', msg);
+        })
+        .catch(function () {
+            form.removeAttribute('data-cq-saving');
+            if (typeof console !== 'undefined' && console.warn) console.warn('[内容派发]', '网络错误，保存失败');
+        });
+}
+function bindSheetRowForm(form) {
+    if (!form || !form.id) return;
+    if (form.getAttribute('data-sheet-bound') === '1') return;
+    if (form.id.indexOf('form-row-') !== 0) return;
+    form.setAttribute('data-sheet-bound', '1');
+    var fid = form.id;
+    var ajaxRow = true;
+    document.querySelectorAll('textarea.js-row-autosave, select.js-row-autosave, input[type="date"].js-row-autosave').forEach(function (el) {
+        var belongs =
+            (el.form && el.form.id === fid) ||
+            (el.tagName === 'INPUT' &&
+                el.type === 'date' &&
+                el.getAttribute('form') === fid);
+        if (!belongs) return;
+        if (el.tagName === 'SELECT') {
+            if (el.getAttribute('data-autosave-change') === '1') return;
+            el.setAttribute('data-autosave-change', '1');
+            el.setAttribute('data-initial', el.value);
+            el.addEventListener('change', function () {
+                if (el.value === (el.getAttribute('data-initial') || '')) return;
+                if (ajaxRow) {
+                    cqSubmitSaveRowAjax(form);
+                } else {
+                    el.setAttribute('data-initial', el.value);
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit();
+                    } else {
+                        form.submit();
+                    }
+                }
+            });
+            return;
+        }
+        if (el.tagName === 'INPUT' && el.type === 'date') {
+            if (el.getAttribute('data-autosave-change') === '1') return;
+            el.setAttribute('data-autosave-change', '1');
+            el.setAttribute('data-initial', el.value);
+            var wdShell = el.closest('.cq-work-date-input-shell');
+            var wdShellFocus = function (on) {
+                if (!wdShell) return;
+                wdShell.classList.toggle('cq-is-focused', !!on);
+            };
+            el.addEventListener('focus', function () {
+                wdShellFocus(true);
+            });
+            el.addEventListener('blur', function () {
+                wdShellFocus(false);
+            });
+            cqSyncWorkDateDisplayFromInput(el);
+            el.addEventListener('input', function () {
+                cqSyncWorkDateDisplayFromInput(el);
+            });
+            el.addEventListener('change', function () {
+                cqSyncWorkDateDisplayFromInput(el);
+                if (el.value === (el.getAttribute('data-initial') || '')) return;
+                if (ajaxRow) {
+                    cqSubmitSaveRowAjax(form);
+                } else {
+                    el.setAttribute('data-initial', el.value);
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit();
+                    } else {
+                        form.submit();
+                    }
+                }
+            });
+            return;
+        }
+        var ta = el;
+        if (ta.getAttribute('data-autosave-blur') === '1') return;
+        ta.setAttribute('data-autosave-blur', '1');
+        ta.setAttribute('data-initial', ta.value);
+        ta.addEventListener('blur', function () {
+            if (ta.value === (ta.getAttribute('data-initial') || '')) return;
+            if (ajaxRow) {
+                cqSubmitSaveRowAjax(form);
+            } else {
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            }
+        });
+    });
+}
+function addEmptySheetRow() {
+    var root = document.getElementById('cq-page-root');
+    if (!root || root.getAttribute('data-cq-readonly') === '1') return;
+    var fidStr = (root.getAttribute('data-filter-client-id') || '').trim();
+    if (!fidStr) {
+        window.alert('请先选择客户');
+        return;
+    }
+    var csrfVal = getCsrfToken();
+    if (!csrfVal) {
+        window.alert('无法获取安全令牌，请刷新页面');
+        return;
+    }
+    var btn = document.getElementById('btn-add-row-below');
+    if (btn) btn.disabled = true;
+    var fd = new FormData();
+    fd.append('csrfmiddlewaretoken', csrfVal);
+    fd.append('action', 'create_blank_row');
+    fd.append('client_id', fidStr);
+    fd.append('cq_ajax', '1');
+    var url = window.location.pathname + window.location.search;
+    fetch(url, {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': csrfVal,
+        },
+    })
+        .then(function (r) {
+            return r.json().catch(function () {
+                return null;
+            });
+        })
+        .then(function (data) {
+            if (btn) btn.disabled = false;
+            if (data && data.ok && data.redirect) {
+                if (typeof window.preserveScrollForNextLoad === 'function') window.preserveScrollForNextLoad(data.redirect);
+                window.location.href = data.redirect;
+                return;
+            }
+            var msg =
+                data && data.error ? data.error : '新增行失败，请刷新页面后重试';
+            window.alert(msg);
+        })
+        .catch(function () {
+            if (btn) btn.disabled = false;
+            window.alert('网络错误');
+        });
+}
+(function initBottomPlusCreateRow() {
+    var btn = document.getElementById('btn-add-row-below');
+    if (btn) btn.addEventListener('click', addEmptySheetRow);
+})();
+(function initRowAutosave() {
+    document.querySelectorAll('form[id^="form-row-"]').forEach(bindSheetRowForm);
+})();
+(function initWorkDateDisplayLines() {
+    var root = document.getElementById('cq-page-root');
+    if (!root || root.getAttribute('data-cq-readonly') === '1') return;
+    root.querySelectorAll('.cq-work-date-stack .cq-work-date-input').forEach(cqSyncWorkDateDisplayFromInput);
+})();
+function syncTextareaFullTitle(ta) {
+    if (!ta || ta.tagName !== 'TEXTAREA') return;
+    var v = (ta.value || '').replace(/\s+/g, ' ').trim();
+    ta.title = v ? v : '';
+}
+(function initTextareaHoverTitles() {
+    var root = document.getElementById('cq-page-root');
+    if (!root) return;
+    root.querySelectorAll('textarea.cell-textarea').forEach(function (ta) {
+        syncTextareaFullTitle(ta);
+    });
+    root.addEventListener(
+        'input',
+        function (e) {
+            if (e.target.matches && e.target.matches('textarea.cell-textarea')) {
+                syncTextareaFullTitle(e.target);
+            }
+        },
+        true
+    );
+    root.addEventListener(
+        'blur',
+        function (e) {
+            if (e.target.matches && e.target.matches('textarea.cell-textarea')) {
+                syncTextareaFullTitle(e.target);
+            }
+        },
+        true
+    );
+})();
+(function initSheetViewportFreezeOnCellBlur() {
+    var root = document.getElementById('cq-page-root');
+    if (!root) return;
+    root.addEventListener(
+        'focusout',
+        function (e) {
+            if (!e.target.matches || !e.target.matches('textarea.cell-textarea')) return;
+            var rt = e.relatedTarget;
+            var wrap = root.querySelector('.table-wrap');
+            if (wrap && rt && wrap.contains(rt)) return;
+            var sx = wrap ? wrap.scrollLeft : 0;
+            var sy = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    window.scrollTo(0, sy);
+                    if (wrap) wrap.scrollLeft = sx;
+                });
+            });
+        },
+        true
+    );
+})();
+</script>
+{% endif %}
+{% if filter_client %}
+<script>
+(function initCqReturnLinkStatusMonitor() {
+    var root = document.getElementById('cq-page-root');
+    if (!root) return;
+    var endpoint = root.getAttribute('data-cq-return-link-status-url');
+    if (!endpoint) return;
+    var cells = root.querySelectorAll('td.cq-return-link-status-cell[data-cq-qid]');
+    if (!cells.length) return;
+    var intervalMs = 5 * 60 * 1000;
+    function readCsrf() {
+        var el = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        return el ? el.value : '';
+    }
+    function applyResults(results) {
+        if (!results) return;
+        for (var i = 0; i < cells.length; i++) {
+            var td = cells[i];
+            var qid = td.getAttribute('data-cq-qid');
+            if (!qid) continue;
+            var span = td.querySelector('.cq-return-link-status');
+            if (!span) continue;
+            var entry = results[qid];
+            if (!entry || entry.label === undefined || entry.label === null || entry.label === '') {
+                span.textContent = '—';
+                span.className = 'cq-return-link-status text-muted';
+                continue;
+            }
+            span.textContent = entry.label;
+            if (entry.label === '正常') {
+                span.className = 'cq-return-link-status cq-return-link-status--ok';
+            } else if (entry.label === '失效') {
+                span.className = 'cq-return-link-status cq-return-link-status--bad';
+            } else {
+                span.className = 'cq-return-link-status text-muted';
+            }
+        }
+    }
+    function collectIds() {
+        var ids = [];
+        for (var i = 0; i < cells.length; i++) {
+            var qid = cells[i].getAttribute('data-cq-qid');
+            if (qid) ids.push(parseInt(qid, 10));
+        }
+        return ids;
+    }
+    function run() {
+        var csrf = readCsrf();
+        if (!csrf) return;
+        fetch(endpoint, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrf,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify({ question_ids: collectIds() }),
+        })
+            .then(function (r) {
+                return r.json().catch(function () {
+                    return null;
+                });
+            })
+            .then(function (data) {
+                if (data && data.ok && data.results) applyResults(data.results);
+            })
+            .catch(function () {});
+    }
+    run();
+    setInterval(run, intervalMs);
+})();
+</script>
+{% endif %}
+{% endblock %}

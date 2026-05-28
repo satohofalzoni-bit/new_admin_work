@@ -1,0 +1,4 @@
+{% if user.is_superuser %}
+                <li><a href="{% url 'client_management' %}">客户管理</a></li>
+                <li><a href="{% url 'user_management' %}">用户管理</a></li>
+{% endif %}

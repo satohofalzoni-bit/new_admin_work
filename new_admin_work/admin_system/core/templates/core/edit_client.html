@@ -1,0 +1,18 @@
+{% extends "core/base_single.html" %}
+{% block title %}编辑客户{% endblock %}
+{% block content %}
+<div class="card shadow-sm border-0 rounded-3 mx-auto" style="max-width: 560px;">
+    <div class="card-body p-4">
+        <h1 class="fs-4 fw-semibold mb-3">编辑客户</h1>
+        <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label" for="id_name">客户名称</label>
+                {{ form.name }}
+            </div>
+            <button type="submit" class="btn btn-primary">保存更改</button>
+        </form>
+        {% include 'core/partials/messages.html' with extra_class='mt-4' %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% load static %}
+<nav class="navbar navbar-expand navbar-light fixed-top shadow-sm app-navbar border-bottom">
+    <div class="container-fluid">
+        <a class="navbar-brand d-flex align-items-center fw-semibold gap-2" href="/">
+            <span class="app-brand-mark">A</span>
+            <span>Admin 控制台</span>
+        </a>
+        <div class="navbar-nav ms-auto flex-row align-items-center gap-2">
+            {% if user.is_authenticated %}
+                <span class="navbar-text small d-none d-sm-inline">欢迎，{{ user.username }}</span>
+                <a class="btn btn-light btn-sm" href="/logout/">退出</a>
+            {% else %}
+                <a class="btn btn-light btn-sm" href="/login/">登录</a>
+            {% endif %}
+        </div>
+    </div>
+</nav>

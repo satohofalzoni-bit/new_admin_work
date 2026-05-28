@@ -1,0 +1,709 @@
+/* Admin UI — Bootstrap 5 + local layout/theme overrides */
+
+:root {
+  /* 字体与中性色 */
+  --app-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
+    'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --app-bg-page: #f5f7fa;
+  --app-text-title: #333333;
+  --app-text-body: #666666;
+  --app-text-muted: #999999;
+  /* 主色：柔和品牌蓝（Ant Design 阿里蓝系） */
+  --app-brand-blue: #1677ff;
+  --app-brand-blue-rgb: 22, 119, 255;
+  --app-brand-blue-soft: #e6f4ff;
+  --app-brand-blue-hover: #4096ff;
+  /* 辅助色（不超过三种） */
+  --app-accent-green: #52c41a;
+  --app-accent-orange: #faad14;
+  /* 侧栏：浅绿渐变（恢复原方案） */
+  --app-sidebar-bg-from: #f0fdf9;
+  --app-sidebar-bg-to: #e4faf4;
+  --app-sidebar-edge: #c5e8db;
+  --app-sidebar-hover-edge: #9dccbd;
+  --app-sidebar-link-bg: rgba(255, 255, 255, 0.88);
+  --app-sidebar-link-text: #1e3f38;
+  --app-sidebar-link-hover-bg: #d5f0e8;
+  --app-sidebar-link-hover-text: #0d2924;
+  --app-sidebar-submenu-bg: #dbf6ee;
+  --app-sidebar-active-bg: #e6f7ff;
+  --app-sidebar-active-border: #69c0ff;
+  --app-sidebar-active-text: #096dd9;
+  --app-sidebar-muted: #5f766f;
+  --app-card-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --app-card-shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --app-radius: 10px;
+  --app-radius-sm: 6px;
+  --app-radius-ui: 6px;
+  --app-transition: 0.18s ease;
+  --app-navbar-offset: 56px;
+  /* 中间主栏：浅黄/奶油色（恢复原方案） */
+  --app-main-bg-from: #fffbeb;
+  --app-main-bg-to: #f8f1dc;
+  --app-main-bg-end: #f2ebe0;
+  --app-page-bg-start: #f8f6f0;
+  --app-page-bg-mid: #f4efe5;
+  --app-page-bg-end: #eaf6f1;
+  /* 顶栏：浅蓝白渐变 + 灰阶文字 */
+  --app-navbar-sky-from: #f0f7ff;
+  --app-navbar-sky-mid: #e8f4ff;
+  --app-navbar-sky-to: #dcecff;
+  --app-navbar-sky-shadow: rgba(22, 119, 255, 0.1);
+  --app-navbar-text-coffee: var(--app-text-title);
+  --app-navbar-text-coffee-soft: var(--app-text-body);
+}
+
+.app-body.bg-light {
+  --bs-primary: var(--app-brand-blue);
+  --bs-primary-rgb: var(--app-brand-blue-rgb);
+  font-family: var(--app-font-sans);
+  color: var(--app-text-body);
+  background: linear-gradient(
+      165deg,
+      var(--app-page-bg-start) 0%,
+      var(--app-page-bg-mid) 42%,
+      var(--app-page-bg-end) 100%
+    )
+    fixed !important;
+  min-height: 100vh;
+}
+
+.app-has-fixed-navbar {
+  padding-top: var(--app-navbar-offset);
+}
+
+/* 不出现浏览器窗口底部的横向滚动条；页面内横向滚动由 .table-wrap 等容器自行承担 */
+html,
+body.app-body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+/* Top bar — 浅蓝白渐变 + 中性文案 */
+.app-navbar.navbar-light {
+  background: linear-gradient(
+      90deg,
+      var(--app-navbar-sky-from) 0%,
+      var(--app-navbar-sky-mid) 45%,
+      var(--app-navbar-sky-to) 100%
+    )
+    !important;
+  box-shadow: 0 2px 14px var(--app-navbar-sky-shadow);
+  border-bottom: 1px solid rgba(22, 119, 255, 0.12);
+  --bs-navbar-color: var(--app-navbar-text-coffee-soft);
+  --bs-navbar-hover-color: var(--app-navbar-text-coffee);
+  --bs-navbar-active-color: var(--app-navbar-text-coffee);
+  --bs-navbar-brand-color: var(--app-navbar-text-coffee);
+}
+
+.app-navbar .navbar-brand {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--app-navbar-text-coffee) !important;
+}
+
+.app-navbar .navbar-brand:hover,
+.app-navbar .navbar-brand:focus {
+  color: var(--app-brand-blue) !important;
+}
+
+.app-navbar .navbar-text {
+  color: var(--app-navbar-text-coffee-soft) !important;
+}
+
+.app-navbar .app-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.6rem;
+  border-radius: var(--app-radius-sm);
+  background: rgba(22, 119, 255, 0.1);
+  font-size: 0.85rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  color: var(--app-brand-blue);
+  border: 1px solid rgba(22, 119, 255, 0.22);
+}
+
+/* 操作按钮：清晰描边 + 链接型按钮不出现下划线 */
+.navbar.app-navbar .btn,
+.app-shell .btn,
+.app-modal-overlay .btn {
+  text-decoration: none !important;
+}
+
+.navbar.app-navbar a.btn:hover,
+.navbar.app-navbar a.btn:focus,
+.app-shell a.btn:hover,
+.app-shell a.btn:focus,
+.app-modal-overlay a.btn:hover,
+.app-modal-overlay a.btn:focus {
+  text-decoration: none !important;
+}
+
+.app-shell .btn-link,
+.app-shell .btn-link:hover,
+.app-shell .btn-link:focus,
+.app-modal-overlay .btn-link,
+.app-modal-overlay .btn-link:hover,
+.app-modal-overlay .btn-link:focus {
+  text-decoration: none !important;
+}
+
+.app-shell .btn:not(.btn-link),
+.navbar.app-navbar .btn,
+.app-modal-overlay .btn:not(.btn-link) {
+  border-style: solid;
+  border-width: 1px;
+}
+
+.app-shell .btn-primary {
+  background: linear-gradient(180deg, var(--app-brand-blue-hover) 0%, var(--app-brand-blue) 100%);
+  border-color: rgba(22, 119, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(22, 119, 255, 0.2);
+}
+
+.app-shell .btn-primary:hover {
+  background: linear-gradient(180deg, #69b1ff 0%, var(--app-brand-blue-hover) 100%);
+  border-color: rgba(22, 119, 255, 0.55);
+}
+
+.app-shell .btn-success {
+  border-color: rgba(25, 115, 68, 0.42);
+}
+
+.app-shell .btn-info {
+  border-color: rgba(12, 130, 155, 0.4);
+}
+
+.navbar.app-navbar .btn-light {
+  color: var(--app-text-title) !important;
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(22, 119, 255, 0.22) !important;
+}
+
+.navbar.app-navbar .btn-light:hover {
+  background-color: #ffffff !important;
+  border-color: rgba(22, 119, 255, 0.38) !important;
+  color: var(--app-brand-blue) !important;
+}
+
+.navbar.app-navbar .btn-outline-light {
+  color: var(--app-text-title) !important;
+  border-color: rgba(22, 119, 255, 0.35) !important;
+  background-color: transparent !important;
+}
+
+.navbar.app-navbar .btn-outline-light:hover {
+  background-color: rgba(22, 119, 255, 0.08) !important;
+  border-color: rgba(22, 119, 255, 0.48) !important;
+  color: var(--app-brand-blue) !important;
+}
+
+.app-shell .btn-outline-secondary {
+  border-color: rgba(82, 92, 101, 0.48);
+}
+
+.app-shell .btn-outline-danger {
+  border-color: rgba(180, 48, 62, 0.45);
+}
+
+.app-shell .btn-outline-info {
+  border-color: rgba(14, 130, 155, 0.45);
+}
+
+.app-shell .btn-outline-warning {
+  border-color: rgba(190, 125, 18, 0.48);
+}
+
+.app-shell .btn-outline-primary {
+  color: var(--app-brand-blue);
+  border-color: rgba(22, 119, 255, 0.45);
+}
+
+.app-shell .btn-outline-primary:hover {
+  background: rgba(22, 119, 255, 0.06);
+  color: var(--app-brand-blue-hover);
+}
+
+/* Shell — 侧栏与主内容区间距 */
+.app-shell {
+  display: flex;
+  align-items: stretch;
+  min-height: calc(100vh - var(--app-navbar-offset));
+  gap: 16px;
+}
+
+.app-sidebar {
+  flex: 0 0 200px;
+  width: 200px;
+  background: linear-gradient(180deg, var(--app-sidebar-bg-from) 0%, var(--app-sidebar-bg-to) 100%);
+  border-right: 1px solid var(--app-sidebar-edge);
+  box-shadow: 2px 0 18px rgba(13, 100, 80, 0.07);
+  min-height: calc(100vh - var(--app-navbar-offset));
+  padding: 1rem 0.6rem 1.5rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.app-sidebar a,
+.app-sidebar a:hover,
+.app-sidebar a:focus,
+.app-sidebar a:focus-visible,
+.app-sidebar a:visited {
+  text-decoration: none;
+}
+
+.app-sidebar .menu-list {
+  font-size: 0.875rem;
+}
+
+/* 一级导航：单行链接（首页、视频产出等） */
+.app-sidebar .menu-list > li:not(.sidebar-dropdown-wrap) > a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 0.75rem;
+  border-radius: var(--app-radius-ui);
+  background: var(--app-sidebar-link-bg);
+  color: var(--app-sidebar-link-text);
+  border: 1px solid var(--app-sidebar-edge);
+  box-shadow: 0 1px 2px rgba(20, 80, 60, 0.06);
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: background var(--app-transition), color var(--app-transition), border-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+.app-sidebar .menu-list > li:not(.sidebar-dropdown-wrap) > a:hover {
+  background: var(--app-sidebar-link-hover-bg);
+  color: var(--app-sidebar-link-hover-text);
+  border-color: var(--app-sidebar-hover-edge);
+}
+
+.app-sidebar .menu-list > li:not(.sidebar-dropdown-wrap) {
+  margin-bottom: 10px;
+}
+
+/* 普通用户「任务提醒」：未读角标（数字为红色） */
+.app-sidebar .menu-list > li.sidebar-nav-badge-wrap > a {
+  position: relative;
+  padding-right: 2.25rem;
+}
+
+.app-sidebar .menu-list > li.sidebar-nav-badge-wrap .sidebar-nav-badge {
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: #fff0f0;
+  border: 1px solid #e53935;
+  color: #d32f2f;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: calc(1.125rem - 2px);
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(211, 47, 47, 0.15);
+  pointer-events: none;
+}
+
+.app-sidebar .menu-list > li:not(.sidebar-dropdown-wrap) > a.sidebar-link-active {
+  background: var(--app-sidebar-active-bg);
+  border-color: var(--app-sidebar-active-border);
+  color: var(--app-sidebar-active-text);
+  box-shadow: 0 0 0 1px rgba(9, 109, 217, 0.12);
+}
+
+.app-sidebar li.sidebar-dropdown-wrap {
+  padding: 0;
+  margin-bottom: 10px;
+}
+
+.app-sidebar .sidebar-details-summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 0.75rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  border-radius: var(--app-radius-ui);
+  background: var(--app-sidebar-link-bg);
+  color: var(--app-sidebar-link-text);
+  border: 1px solid var(--app-sidebar-edge);
+  box-shadow: 0 1px 2px rgba(20, 80, 60, 0.06);
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: background var(--app-transition), color var(--app-transition), border-color var(--app-transition);
+}
+
+.app-sidebar .sidebar-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.app-sidebar .sidebar-details-summary:hover {
+  background: var(--app-sidebar-link-hover-bg);
+  color: var(--app-sidebar-link-hover-text);
+  border-color: var(--app-sidebar-hover-edge);
+}
+
+.app-sidebar .sidebar-submenu {
+  list-style: none;
+  padding: 0.35rem 0.25rem 0.4rem;
+  margin: 0.4rem 0 0;
+  background: var(--app-sidebar-submenu-bg);
+  border-radius: var(--app-radius-ui);
+  border: 1px solid var(--app-sidebar-edge);
+}
+
+.app-sidebar .sidebar-submenu li {
+  padding: 0;
+}
+
+/* 二级导航：字号略小、左侧缩进 12px */
+.app-sidebar .sidebar-submenu a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 0.65rem 0 12px;
+  margin: 4px 4px 4px 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-radius: var(--app-radius-ui);
+  background: var(--app-sidebar-link-bg);
+  color: var(--app-sidebar-link-text);
+  border: 1px solid transparent;
+  transition: background var(--app-transition), color var(--app-transition), border-color var(--app-transition);
+}
+
+.app-sidebar .sidebar-submenu a:hover {
+  background: var(--app-sidebar-link-hover-bg);
+  color: var(--app-sidebar-link-hover-text);
+  border-color: var(--app-sidebar-hover-edge);
+}
+
+.app-sidebar .sidebar-submenu a.sidebar-link-active {
+  background: var(--app-sidebar-active-bg);
+  border-left: 3px solid var(--app-sidebar-active-border);
+  padding-left: calc(12px - 3px);
+  margin-left: 8px;
+  font-weight: 600;
+  color: var(--app-sidebar-active-text);
+}
+
+.app-sidebar .sidebar-submenu-empty {
+  display: block;
+  padding: 0.55rem 0.65rem 0.55rem 12px;
+  margin-left: 8px;
+  font-size: 0.75rem;
+  color: var(--app-sidebar-muted);
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  padding: 1.35rem 1.35rem 2rem;
+  background: linear-gradient(
+    155deg,
+    var(--app-main-bg-from) 0%,
+    var(--app-main-bg-to) 52%,
+    var(--app-main-bg-end) 100%
+  );
+}
+
+.app-content-box {
+  min-height: 420px;
+}
+
+.app-content-card.card {
+  border-radius: var(--app-radius-ui);
+  background: rgba(255, 252, 245, 0.94);
+  border: 1px solid rgba(214, 190, 140, 0.22) !important;
+  box-shadow: var(--app-card-shadow);
+  backdrop-filter: blur(8px);
+}
+
+.app-content-card.card:hover {
+  box-shadow: var(--app-card-shadow-hover) !important;
+}
+
+/* Auth / single-column pages */
+.app-auth-section {
+  min-height: calc(100vh - var(--app-navbar-offset));
+  display: flex;
+  align-items: center;
+  padding-top: 2rem;
+  padding-bottom: 2rem;
+}
+
+.app-auth-wrap {
+  max-width: 420px;
+}
+
+.app-single-section {
+  padding-top: 1.5rem;
+  padding-bottom: 2rem;
+}
+
+.app-single-section .app-single-inner {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+/* Page titles rhythm */
+.app-content-box > h1:first-child,
+.app-content-box > h2:first-child {
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(22, 119, 255, 0.12);
+  color: var(--app-text-title);
+  font-size: 1.25rem;
+}
+
+/* Tables in main card — thead accent */
+.app-content-box .table-responsive,
+.app-content-box .table {
+  border-radius: var(--app-radius-ui);
+}
+
+.app-content-box .table thead th {
+  background: linear-gradient(180deg, #fafafa 0%, #f5f7fa 100%);
+  color: var(--app-text-title);
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+/* Custom overlay modals — namespaced to avoid Bootstrap .modal / .modal-dialog */
+.app-modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.app-modal-overlay.is-open {
+  display: flex;
+}
+
+.app-modal-panel {
+  background: #fff;
+  border-radius: var(--app-radius-ui);
+  max-width: 560px;
+  width: 100%;
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: 0 24px 56px rgba(15, 23, 42, 0.18);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.app-modal-panel.app-modal-panel--wide {
+  max-width: 720px;
+}
+
+.app-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #eef2f7;
+  background: linear-gradient(180deg, #fafbfc 0%, #fff 100%);
+}
+
+.app-modal-header h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--app-text-title);
+}
+
+.app-modal-close {
+  background: #f1f5f9;
+  border: none;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--app-text-muted);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--app-radius-sm);
+  transition: background var(--app-transition), color var(--app-transition);
+}
+
+.app-modal-close:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.app-modal-body {
+  padding: 1.25rem;
+}
+
+.app-modal-form-group {
+  margin-bottom: 1rem;
+}
+
+.app-modal-form-group label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--app-text-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.app-modal-form-group input[type="text"],
+.app-modal-form-group select,
+.app-modal-form-group input[type="file"],
+.app-modal-form-group textarea {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--app-radius-ui);
+  box-sizing: border-box;
+  transition: border-color var(--app-transition), box-shadow var(--app-transition);
+}
+
+.app-modal-form-group input:focus,
+.app-modal-form-group select:focus,
+.app-modal-form-group textarea:focus {
+  outline: none;
+  border-color: rgba(22, 119, 255, 0.55);
+  box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.15);
+}
+
+.app-modal-actions {
+  margin-top: 1.25rem;
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.app-modal-actions button[type="submit"]:not(.btn) {
+  padding: 0.55rem 1.15rem;
+  background: linear-gradient(180deg, var(--app-brand-blue-hover) 0%, var(--app-brand-blue) 100%);
+  color: #fff;
+  border: 1px solid rgba(22, 119, 255, 0.45);
+  border-radius: var(--app-radius-ui);
+  cursor: pointer;
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 8px rgba(22, 119, 255, 0.24);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  text-decoration: none;
+}
+
+.app-modal-actions button[type="submit"]:not(.btn):hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 14px rgba(22, 119, 255, 0.32);
+}
+
+.form-errorlist {
+  color: #cc0f35;
+  font-size: 13px;
+  margin: 4px 0 0 0;
+  padding-left: 18px;
+}
+
+/* Bootstrap 警告提示 — 浅橙辅助色 */
+.app-content-box .alert-warning {
+  border-color: rgba(250, 173, 20, 0.38);
+  background: rgba(250, 173, 20, 0.09);
+  color: #614700;
+  border-radius: var(--app-radius-ui);
+}
+
+/* Django messages：成功主体绿色 / 失败红色（与 Bootstrap 分区并存） */
+.app-flash-messages .alert-success {
+  border-color: rgba(34, 139, 84, 0.42);
+  background: rgba(34, 139, 84, 0.09);
+  color: #14532d;
+  border-radius: var(--app-radius-ui);
+}
+
+.app-flash-messages .alert-danger {
+  border-color: rgba(200, 52, 69, 0.48);
+  background: rgba(220, 53, 69, 0.09);
+  color: #9b1c2e;
+  border-radius: var(--app-radius-ui);
+}
+
+.app-flash-messages .alert-info {
+  border-color: rgba(13, 110, 253, 0.35);
+  background: rgba(13, 110, 253, 0.07);
+  color: #084298;
+  border-radius: var(--app-radius-ui);
+}
+
+.app-flash-messages .alert-secondary {
+  border-color: rgba(108, 117, 125, 0.38);
+  background: rgba(108, 117, 125, 0.09);
+  color: #41464b;
+  border-radius: var(--app-radius-ui);
+}
+
+.app-flash-messages .alert-warning {
+  border-color: rgba(250, 173, 20, 0.38);
+  background: rgba(250, 173, 20, 0.09);
+  color: #614700;
+  border-radius: var(--app-radius-ui);
+}
+
+/* Pagination (Bootstrap markup + accent) */
+.list-pagination .pagination .page-link {
+  color: var(--app-brand-blue);
+  text-decoration: none !important;
+}
+
+.list-pagination .pagination .page-link:hover,
+.list-pagination .pagination .page-link:focus {
+  text-decoration: none !important;
+}
+
+.list-pagination .pagination .page-item.active .page-link {
+  background-color: var(--app-brand-blue);
+  border-color: var(--app-brand-blue);
+  color: #fff;
+}
+
+.list-pagination .pagination .page-item.disabled .page-link {
+  pointer-events: none;
+}
+
+/* Primary buttons in content card */
+.app-content-box .btn-primary {
+  box-shadow: 0 2px 8px rgba(22, 119, 255, 0.22);
+}
+
+.app-content-box .btn-primary:hover {
+  box-shadow: 0 4px 14px rgba(22, 119, 255, 0.3);
+}
+
+/* Scrollbar (WebKit) */
+.app-sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.app-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(35, 115, 95, 0.38);
+  border-radius: var(--app-radius-ui);
+}
+
+.app-sidebar::-webkit-scrollbar-thumb:hover {
+  background: rgba(25, 95, 78, 0.52);
+}

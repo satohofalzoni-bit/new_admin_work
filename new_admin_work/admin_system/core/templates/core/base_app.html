@@ -1,0 +1,52 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Admin系统{% endblock %}</title>
+    <link href="{% static 'vendor/bootstrap5/css/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'core/css/app.css' %}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="app-body bg-light app-has-fixed-navbar">
+{% include 'core/partials/app_navbar.html' %}
+<div class="d-flex app-shell">
+    <aside class="app-sidebar flex-shrink-0">
+        <ul class="menu-list app-sidebar-list list-unstyled mb-0">
+            <li><a href="/">首页</a></li>
+            {% if user.is_superuser %}
+                {% include 'core/partials/knowledge_base_nav.html' %}
+            {% endif %}
+            {% if user.is_superuser %}
+                <li>
+                    <a href="{% url 'video_output' %}"{% if request.resolver_match and request.resolver_match.url_name == 'video_output' %} class="sidebar-link-active"{% endif %}>视频产出</a>
+                </li>
+                <li>
+                    <a href="{% url 'image_draw' %}"{% if request.resolver_match and request.resolver_match.url_name == 'image_draw' %} class="sidebar-link-active"{% endif %}>图片绘制</a>
+                </li>
+            {% endif %}
+            {% if user.is_authenticated %}
+                {% include 'core/partials/copywriting_nav.html' %}
+            {% endif %}
+            {% if user.is_superuser %}
+                {% block sidebar_nav_extra %}{% endblock %}
+                {% include 'core/partials/client_management_nav.html' %}
+                <li><a href="/admin/">管理后台</a></li>
+            {% endif %}
+        </ul>
+    </aside>
+    <main class="app-main flex-grow-1 min-vw-0">
+        <div class="card border-0 shadow-sm rounded-3 app-content-card">
+            <div class="card-body p-4 app-content-box">
+                {% block content %}{% endblock %}
+            </div>
+        </div>
+    </main>
+</div>
+{% block body_modals %}{% endblock %}
+<script src="{% static 'vendor/bootstrap5/js/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'core/js/preserve_scroll_on_submit.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

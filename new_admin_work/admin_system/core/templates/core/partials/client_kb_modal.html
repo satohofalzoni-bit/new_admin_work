@@ -1,0 +1,98 @@
+<div id="clientKbModal" class="app-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="clientKbModalTitle">
+    <div class="app-modal-panel" style="max-width:48rem;" onclick="event.stopPropagation();">
+        <div class="app-modal-header">
+            <h3 id="clientKbModalTitle" class="fs-6 mb-0">管理知识库</h3>
+            <button type="button" class="app-modal-close" onclick="closeClientKbModal()" aria-label="关闭">&times;</button>
+        </div>
+        <div class="app-modal-body">
+            <p class="small text-muted mb-3">企业知识库每客户仅一份，重新上传将覆盖；业务知识库可上传多份。</p>
+            <input type="hidden" id="clientKbClientId" value="">
+
+            <div class="mb-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <h6 class="mb-0">企业知识库</h6>
+                    <span class="small text-muted">每客户仅一份</span>
+                </div>
+                <form id="clientKbEnterpriseUploadForm" class="client-kb-upload-form" enctype="multipart/form-data" data-kb-category="enterprise">
+                    {% csrf_token %}
+                    <input type="hidden" name="document_category" value="enterprise">
+                    <input type="hidden" name="client" class="client-kb-upload-client-id" value="">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">文档名称</label>
+                            <input type="text" class="form-control form-control-sm" name="title" placeholder="可选，默认「客户名+企业知识库」">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small mb-1">上传文档 <span class="text-danger">*</span></label>
+                            <input type="file" class="form-control form-control-sm client-kb-upload-file" name="file" accept=".txt,.md,.markdown,.csv,.docx,.pdf,.xlsx,.xls" required>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-primary btn-sm w-100 client-kb-upload-btn">上传</button>
+                        </div>
+                    </div>
+                </form>
+                <div class="table-responsive mt-2">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>文档名称</th>
+                                <th>文件名</th>
+                                <th>上传时间</th>
+                                <th style="width:5rem">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientKbEnterpriseBody">
+                            <tr id="clientKbEnterpriseEmpty">
+                                <td colspan="4" class="text-muted text-center py-3 small">暂无企业知识库</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <hr class="my-3">
+
+            <div>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <h6 class="mb-0">业务知识库</h6>
+                    <span class="small text-muted">可上传多份</span>
+                </div>
+                <form id="clientKbBusinessUploadForm" class="client-kb-upload-form" enctype="multipart/form-data" data-kb-category="business">
+                    {% csrf_token %}
+                    <input type="hidden" name="document_category" value="business">
+                    <input type="hidden" name="client" class="client-kb-upload-client-id" value="">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">文档名称</label>
+                            <input type="text" class="form-control form-control-sm" name="title" placeholder="可选，默认取文件名">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small mb-1">上传文档 <span class="text-danger">*</span></label>
+                            <input type="file" class="form-control form-control-sm client-kb-upload-file" name="file" accept=".txt,.md,.markdown,.csv,.docx,.pdf,.xlsx,.xls" required>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-primary btn-sm w-100 client-kb-upload-btn">上传</button>
+                        </div>
+                    </div>
+                </form>
+                <div class="table-responsive mt-2">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>文档名称</th>
+                                <th>文件名</th>
+                                <th>上传时间</th>
+                                <th style="width:5rem">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientKbBusinessBody">
+                            <tr id="clientKbBusinessEmpty">
+                                <td colspan="4" class="text-muted text-center py-3 small">暂无业务知识库</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

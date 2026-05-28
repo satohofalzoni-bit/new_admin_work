@@ -1,0 +1,36 @@
+{% extends "core/base_app.html" %}
+{% block title %}Admin系统首页{% endblock %}
+{% block content %}
+<div class="text-center mb-5">
+    <h2 class="fs-4 fw-semibold mb-3">欢迎使用 Admin 系统</h2>
+    {% if user.is_authenticated %}
+        {% if user.is_superuser %}
+            <p class="text-muted mb-3">这是一个基于 Django 构建的管理系统，包含用户管理、客户与知识库、文案与视频产出等功能。</p>
+        {% else %}
+            <p class="text-muted mb-3">您可使用「内容发布」。</p>
+            <p class="mb-0">
+                <a class="btn btn-primary btn-sm" href="{% url 'customer_questions_management' %}">内容发布</a>
+            </p>
+        {% endif %}
+    {% else %}
+        <p class="text-muted mb-3">请登录后使用内容发布等功能。</p>
+        <p class="mb-0"><a class="btn btn-primary btn-sm" href="{% url 'login' %}">登录</a></p>
+    {% endif %}
+</div>
+{% if user.is_authenticated and user.is_superuser %}
+<div class="mt-4">
+    <div class="mb-5">
+        <h3 class="fs-5 fw-semibold mb-3">用户与客户</h3>
+        <p>支持用户与客户（知识库）管理及权限配置。</p>
+    </div>
+    <div class="mb-5">
+        <h3 class="fs-5 fw-semibold mb-3">知识库与文档</h3>
+        <p>支持文档上传、同步与管理。</p>
+    </div>
+    <div class="mb-5">
+        <h3 class="fs-5 fw-semibold mb-3">文案与视频</h3>
+        <p>「内容发布」对普通用户开放；「内容派发」与「视频产出」仅管理员可用。</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

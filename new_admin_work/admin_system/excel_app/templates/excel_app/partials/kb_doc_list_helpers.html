@@ -1,0 +1,31 @@
+<script>
+function renderGroupedKnowledgeDocList(listEl, emptyEl, items, renderItemHtml) {
+    if (!listEl || !emptyEl) return;
+    if (!items || !items.length) {
+        listEl.innerHTML = '';
+        emptyEl.style.display = 'block';
+        return false;
+    }
+    emptyEl.style.display = 'none';
+    var enterprise = items.filter(function(item) { return item.document_category_code === 'enterprise'; });
+    var business = items.filter(function(item) { return item.document_category_code === 'business'; });
+    var html = '';
+    if (enterprise.length) {
+        html += '<div class="kb-pick-group mb-2"><div class="small fw-semibold text-muted mb-2">企业知识库</div>';
+        html += enterprise.map(renderItemHtml).join('');
+        html += '</div>';
+    }
+    if (business.length) {
+        html += '<div class="kb-pick-group"><div class="small fw-semibold text-muted mb-2">业务知识库</div>';
+        html += business.map(renderItemHtml).join('');
+        html += '</div>';
+    }
+    if (!html) {
+        listEl.innerHTML = '';
+        emptyEl.style.display = 'block';
+        return false;
+    }
+    listEl.innerHTML = html;
+    return true;
+}
+</script>

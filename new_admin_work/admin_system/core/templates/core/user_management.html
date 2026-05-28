@@ -1,0 +1,353 @@
+{% extends "core/base_app.html" %}
+{% block title %}用户管理 - Admin系统{% endblock %}
+{% block extra_css %}
+<style>
+    .um-create-user-panel {
+        border-radius: 14px;
+        border: 1px solid rgba(15, 23, 42, 0.07);
+        background: #fff;
+        box-shadow:
+            0 1px 2px rgba(15, 23, 42, 0.05),
+            0 12px 32px -8px rgba(15, 23, 42, 0.08);
+        overflow: hidden;
+    }
+    .um-create-user-panel .card-body {
+        padding: 1.35rem 1.5rem 1.5rem;
+    }
+    .um-create-user-head {
+        margin-bottom: 1rem;
+    }
+    .um-create-title {
+        margin: 0;
+        font-size: 1.0625rem;
+        font-weight: 700;
+        color: #0f172a;
+        letter-spacing: -0.02em;
+        padding-left: 0.65rem;
+        border-left: 3px solid #2563eb;
+        line-height: 1.3;
+    }
+    .um-create-fields-shell {
+        background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+        border: 1px solid rgba(15, 23, 42, 0.06);
+        border-radius: 10px;
+        padding: 1.15rem 1.2rem 1.2rem;
+    }
+    .um-create-user-panel .alert-danger {
+        border-radius: 8px;
+        border: none;
+        margin-bottom: 1rem;
+    }
+    .um-create-user-fields {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 0.75rem 1rem;
+    }
+    .um-create-field {
+        flex: 1 1 9rem;
+        min-width: min(100%, 9.5rem);
+    }
+    .um-create-field--wide {
+        flex: 1.35 1 11rem;
+        min-width: min(100%, 11rem);
+    }
+    .um-create-field .form-label {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: #334155;
+        margin-bottom: 0.35rem;
+        letter-spacing: 0.01em;
+    }
+    .um-create-field .form-control {
+        border-radius: 8px;
+        border-color: #e2e8f0;
+    }
+    .um-create-field .form-control:focus {
+        border-color: #94a3b8;
+        box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.15);
+    }
+    .um-create-submit {
+        flex: 0 0 auto;
+        padding-bottom: 0.125rem;
+    }
+    .um-create-submit .btn.btn-primary {
+        border-radius: 8px;
+        padding: 0.48rem 1.35rem;
+        font-weight: 600;
+        border: none;
+        color: #fff;
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25), 0 4px 12px rgba(37, 99, 235, 0.2);
+        transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .um-create-submit .btn.btn-primary:hover {
+        color: #fff;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 4px rgba(37, 99, 235, 0.3), 0 8px 20px rgba(37, 99, 235, 0.22);
+        filter: brightness(1.03);
+    }
+    .um-create-submit .btn.btn-primary:active {
+        color: #fff;
+        transform: translateY(0);
+    }
+    .um-create-field .text-danger,
+    .um-create-field .form-text {
+        font-size: 0.75rem;
+        margin-top: 0.25rem;
+        line-height: 1.3;
+    }
+    @media (min-width: 1200px) {
+        .um-create-user-fields {
+            gap: 1rem 1.125rem;
+        }
+    }
+</style>
+{% endblock %}
+{% block content %}
+<h2 class="fs-4 fw-semibold mb-3">用户管理</h2>
+{% if is_admin %}
+<div class="card um-create-user-panel mb-4 border-0">
+    <div class="card-body">
+        <div class="um-create-user-head">
+            <h3 class="um-create-title">新建普通用户</h3>
+        </div>
+        <form method="post" class="mb-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_user">
+            {% if create_user_form.non_field_errors %}
+            <div class="alert alert-danger py-2 small mb-0">{{ create_user_form.non_field_errors.0 }}</div>
+            {% endif %}
+            <div class="um-create-fields-shell{% if create_user_form.non_field_errors %} mt-3{% endif %}">
+            <div class="um-create-user-fields">
+                <div class="um-create-field um-create-field--wide">
+                    <label class="form-label" for="{{ create_user_form.username.id_for_label }}">{{ create_user_form.username.label }}</label>
+                    {{ create_user_form.username }}
+                    {% if create_user_form.username.errors %}<div class="text-danger">{{ create_user_form.username.errors.0 }}</div>{% endif %}
+                </div>
+                <div class="um-create-field">
+                    <label class="form-label" for="{{ create_user_form.phone.id_for_label }}">{{ create_user_form.phone.label }}</label>
+                    {{ create_user_form.phone }}
+                    {% if create_user_form.phone.errors %}<div class="text-danger">{{ create_user_form.phone.errors.0 }}</div>{% endif %}
+                </div>
+                <div class="um-create-field um-create-field--wide">
+                    <label class="form-label" for="{{ create_user_form.email.id_for_label }}">{{ create_user_form.email.label }}</label>
+                    {{ create_user_form.email }}
+                    {% if create_user_form.email.errors %}<div class="text-danger">{{ create_user_form.email.errors.0 }}</div>{% endif %}
+                </div>
+                <div class="um-create-field">
+                    <label class="form-label" for="{{ create_user_form.password1.id_for_label }}">{{ create_user_form.password1.label }}</label>
+                    {{ create_user_form.password1 }}
+                    {% if create_user_form.password1.errors %}<div class="text-danger">{{ create_user_form.password1.errors.0 }}</div>{% endif %}
+                </div>
+                <div class="um-create-field">
+                    <label class="form-label" for="{{ create_user_form.password2.id_for_label }}">{{ create_user_form.password2.label }}</label>
+                    {{ create_user_form.password2 }}
+                    {% if create_user_form.password2.errors %}<div class="text-danger">{{ create_user_form.password2.errors.0 }}</div>{% endif %}
+                </div>
+                <div class="um-create-submit">
+                    <button type="submit" class="btn btn-primary">创建用户</button>
+                </div>
+            </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+<div class="table-responsive">
+    <table class="table table-striped table-hover w-100">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>账户</th>
+                <th>手机号</th>
+                <th>邮箱</th>
+                <th>密码</th>
+                {% if is_admin %}<th style="min-width:22rem">权限分发</th>{% endif %}
+                <th>是否超级用户</th>
+                <th>创建时间</th>
+                {% if is_admin %}<th>操作</th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for user in users %}
+                <tr>
+                    <td>{{ user.id }}</td>
+                    <td>{{ user.username }}</td>
+                    <td>{{ user.display_phone }}</td>
+                    <td>{{ user.email|default:'—' }}</td>
+                    <td>{{ user.plain_password|default:'无' }}</td>
+                    {% if is_admin %}
+                    <td>
+                        {% if user.is_superuser %}
+                        <span class="text-muted">—</span>
+                        {% else %}
+                        <div class="d-flex flex-wrap gap-3 align-items-start">
+                            <div class="flex-grow-1" style="min-width:10rem;">
+                                <div class="small text-muted mb-1">已有权限（客户）</div>
+                                <div class="d-flex flex-wrap gap-1 align-items-center um-access-chips">
+                                    {% for cat in categories %}
+                                        {% if cat.id in user.accessible_client_id_set %}
+                                        <span class="badge rounded-pill bg-secondary">{{ cat.name }}</span>
+                                        {% endif %}
+                                    {% endfor %}
+                                    {% if not user.accessible_client_id_set %}
+                                    <span class="text-muted small">暂无</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="d-flex flex-column gap-2 flex-shrink-0" style="min-width:11rem;">
+                                <button type="button" class="btn btn-sm btn-primary" onclick="openModal('addClientAccessModal-{{ user.id }}')">添加客户权限</button>
+                                <form method="post" class="d-flex flex-column gap-1">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="remove_user_client_access_selected">
+                                    <input type="hidden" name="user_id" value="{{ user.id }}">
+                                    <label class="small text-muted mb-0" for="remove-client-{{ user.id }}">已有客户（删除）</label>
+                                    <select id="remove-client-{{ user.id }}" name="remove_accessible_clients" class="form-select form-select-sm" aria-label="选择要删除权限的客户">
+                                        <option value="">请选择客户…</option>
+                                        {% for cat in categories %}
+                                            {% if cat.id in user.accessible_client_id_set %}
+                                            <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger um-remove-client-btn">删除所选权限</button>
+                                </form>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                    <td>{{ user.is_superuser }}</td>
+                    <td>{{ user.date_joined }}</td>
+                    {% if is_admin %}
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% if user.is_superuser %}
+                                <span class="btn btn-outline-secondary btn-sm disabled opacity-75" title="超级用户之间不可互相删除">删除</span>
+                                {% else %}
+                                <a href="#" class="btn btn-outline-danger btn-sm" onclick="if(confirm('确定要删除用户 {{ user.username }} 吗？')) window.location.href='/delete-user/{{ user.id }}'; return false;">删除</a>
+                                {% endif %}
+                                <a href="/edit-user/{{ user.id }}/" class="btn btn-outline-primary btn-sm">编辑</a>
+                            </div>
+                        </td>
+                    {% endif %}
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if is_admin %}
+{% for u in users %}
+{% if not u.is_superuser %}
+<div id="addClientAccessModal-{{ u.id }}" class="app-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="addClientAccessModalTitle-{{ u.id }}">
+    <div class="app-modal-panel" onclick="event.stopPropagation();">
+        <div class="app-modal-header">
+            <h3 id="addClientAccessModalTitle-{{ u.id }}" class="fs-6 mb-0">添加客户权限 — {{ u.username }}</h3>
+            <button type="button" class="app-modal-close" onclick="closeModal('addClientAccessModal-{{ u.id }}')" aria-label="关闭">&times;</button>
+        </div>
+        <div class="app-modal-body p-0">
+            <div class="table-responsive" style="max-height:65vh;">
+                <table class="table table-sm table-hover mb-0 align-middle">
+                    <thead class="table-light sticky-top">
+                        <tr>
+                            <th class="ps-3">客户名称</th>
+                            <th class="text-end pe-3" style="width:7rem">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cat in categories %}
+                        <tr>
+                            <td class="ps-3">{{ cat.name }}</td>
+                            <td class="text-end pe-3">
+                                {% if cat.id in u.accessible_client_id_set %}
+                                <span class="badge bg-secondary">已有</span>
+                                {% else %}
+                                <form method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="add_user_client_access">
+                                    <input type="hidden" name="user_id" value="{{ u.id }}">
+                                    <input type="hidden" name="client_id" value="{{ cat.id }}">
+                                    <button type="submit" class="btn btn-sm btn-primary">添加</button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="2" class="text-muted text-center py-4">暂无客户，请先在「客户管理」中创建。</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+{% endif %}
+
+<div class="mb-5">
+    <h3 class="fs-5 fw-semibold mb-3">权限管理说明</h3>
+    <p>本系统基于 Django 内置的权限系统，实现了以下权限控制：</p>
+    <ul>
+        <li>超级用户：拥有系统的所有权限，可以管理所有用户和数据</li>
+        <li>普通用户：可以上传和查看自己的文档</li>
+        <li>未登录用户：只能查看系统首页，不能进行其他操作</li>
+    </ul>
+</div>
+<div class="mb-5">
+    <h3 class="fs-5 fw-semibold mb-3">当前用户权限</h3>
+    <p>您当前的用户类型：{% if user.is_superuser %}超级用户{% else %}普通用户{% endif %}</p>
+    <p>您拥有的权限：</p>
+    <ul>
+        <li>登录系统</li>
+        <li>管理个人信息</li>
+        {% if user.is_authenticated %}
+            <li>上传文档</li>
+            <li>查看文档</li>
+        {% endif %}
+        {% if user.is_superuser %}
+            <li>管理所有用户</li>
+            <li>管理所有文档</li>
+            <li>访问管理后台</li>
+        {% endif %}
+    </ul>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function openModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.add('is-open');
+}
+function closeModal(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.remove('is-open');
+}
+document.querySelectorAll('.app-modal-overlay').forEach(function (overlay) {
+    overlay.addEventListener('click', function () {
+        closeModal(overlay.id);
+    });
+});
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.app-modal-overlay.is-open').forEach(function (el) {
+        closeModal(el.id);
+    });
+});
+document.querySelectorAll('.um-remove-client-btn').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+        var form = btn.closest('form');
+        if (!form) return;
+        var sel = form.querySelector('select[name="remove_accessible_clients"]');
+        if (!sel || !sel.value) {
+            e.preventDefault();
+            window.alert('请先在「删除所选权限」下拉列表中选择客户。');
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,156 @@
+<div class="card mt-4" id="kbManageCard">
+    <div class="card-header card-header-excel d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h4 class="mb-0">📚 管理知识库</h4>
+        <span class="small text-white-50">企业知识库每客户仅一份；业务知识库可上传多份</span>
+    </div>
+    <div class="card-body">
+        <div class="d-flex justify-content-end mb-4">
+            <select id="kbListClientFilter" class="form-select form-select-sm upload-list-client-filter" aria-label="按客户筛选知识库">
+                <option value="">全部客户</option>
+                {% for c in excel_clients %}
+                <option value="{{ c.id }}" {% if kb_client_filter_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="kb-manage-section mb-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <h6 class="mb-0">🏢 企业知识库</h6>
+                <span class="small text-muted">每个客户只能有一份，重新上传将覆盖原文件</span>
+            </div>
+            <form id="kbEnterpriseUploadForm" class="kb-upload-form" enctype="multipart/form-data" data-kb-category="enterprise">
+                {% csrf_token %}
+                <input type="hidden" name="document_category" value="enterprise">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label">选择客户 <span class="text-danger">*</span></label>
+                        {% if excel_clients %}
+                        <select name="client" class="form-select kb-upload-client-select" required>
+                            <option value="">请选择客户</option>
+                            {% for c in excel_clients %}
+                            <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                        {% else %}
+                        <p class="text-muted small mb-0">请先在「客户管理」中添加客户。</p>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">文档名称</label>
+                        <input type="text" class="form-control" name="title" placeholder="可选，默认「客户名+企业知识库」">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">上传文档 <span class="text-danger">*</span></label>
+                        <input type="file" class="form-control kb-upload-file-input" name="file" accept=".txt,.md,.markdown,.csv,.docx,.pdf,.xlsx,.xls" required {% if not excel_clients %}disabled{% endif %}>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100 kb-upload-btn" {% if not excel_clients %}disabled{% endif %}>
+                            <i class="bi bi-cloud-upload"></i> 上传
+                        </button>
+                    </div>
+                </div>
+            </form>
+            <div class="table-responsive mt-3">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>客户</th>
+                            <th>文档名称</th>
+                            <th>文件名</th>
+                            <th>上传时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="kbEnterpriseDocumentsBody">
+                        {% for doc in kb_enterprise_documents %}
+                        <tr data-doc-id="{{ doc.id }}" data-kb-category="enterprise">
+                            <td>{{ doc.client.name|default:doc.category.name|default:"—" }}</td>
+                            <td>{{ doc.document_display_name }}</td>
+                            <td>{{ doc.file.name|slice:"10:" }}</td>
+                            <td>{{ doc.uploaded_at|date:"Y-m-d H:i" }}</td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-danger" onclick="deleteKbDocument({{ doc.id }})">删除</button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr id="kbEnterpriseDocumentsEmpty">
+                            <td colspan="5" class="text-muted text-center py-3">{% if kb_client_filter_id %}该客户暂无企业知识库{% else %}暂无企业知识库，请在上方上传{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <hr class="my-4">
+
+        <div class="kb-manage-section">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <h6 class="mb-0">📦 业务知识库</h6>
+                <span class="small text-muted">每个客户可上传多份业务知识库文档</span>
+            </div>
+            <form id="kbBusinessUploadForm" class="kb-upload-form" enctype="multipart/form-data" data-kb-category="business">
+                {% csrf_token %}
+                <input type="hidden" name="document_category" value="business">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label">选择客户 <span class="text-danger">*</span></label>
+                        {% if excel_clients %}
+                        <select name="client" class="form-select kb-upload-client-select" required>
+                            <option value="">请选择客户</option>
+                            {% for c in excel_clients %}
+                            <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                        {% else %}
+                        <p class="text-muted small mb-0">请先在「客户管理」中添加客户。</p>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">文档名称</label>
+                        <input type="text" class="form-control" name="title" placeholder="可选，默认取文件名">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">上传文档 <span class="text-danger">*</span></label>
+                        <input type="file" class="form-control kb-upload-file-input" name="file" accept=".txt,.md,.markdown,.csv,.docx,.pdf,.xlsx,.xls" required {% if not excel_clients %}disabled{% endif %}>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100 kb-upload-btn" {% if not excel_clients %}disabled{% endif %}>
+                            <i class="bi bi-cloud-upload"></i> 上传
+                        </button>
+                    </div>
+                </div>
+            </form>
+            <div class="table-responsive mt-3">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>客户</th>
+                            <th>文档名称</th>
+                            <th>文件名</th>
+                            <th>上传时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="kbBusinessDocumentsBody">
+                        {% for doc in kb_business_documents %}
+                        <tr data-doc-id="{{ doc.id }}" data-kb-category="business">
+                            <td>{{ doc.client.name|default:doc.category.name|default:"—" }}</td>
+                            <td>{{ doc.document_display_name }}</td>
+                            <td>{{ doc.file.name|slice:"10:" }}</td>
+                            <td>{{ doc.uploaded_at|date:"Y-m-d H:i" }}</td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-danger" onclick="deleteKbDocument({{ doc.id }})">删除</button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr id="kbBusinessDocumentsEmpty">
+                            <td colspan="5" class="text-muted text-center py-3">{% if kb_client_filter_id %}该客户暂无业务知识库{% else %}暂无业务知识库，请在上方上传{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

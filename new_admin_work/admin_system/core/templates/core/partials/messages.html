@@ -1,0 +1,7 @@
+{% if messages %}
+<div class="app-flash-messages{% if extra_class %} {{ extra_class }}{% endif %}">
+    {% for message in messages %}
+    <div class="alert {% if message.level_tag == 'success' %}alert-success{% elif message.level_tag == 'warning' %}alert-warning{% elif message.level_tag == 'info' %}alert-info{% elif message.level_tag == 'debug' %}alert-secondary{% else %}alert-danger{% endif %} mb-2" role="alert">{{ message }}</div>
+    {% endfor %}
+</div>
+{% endif %}

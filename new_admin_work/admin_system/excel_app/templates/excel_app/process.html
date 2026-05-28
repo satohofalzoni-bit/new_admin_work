@@ -1,0 +1,134 @@
+{% extends 'excel_app/base_embed.html' %}
+
+{% block excel_title %}批量处理{% endblock %}
+
+{% block excel_body %}
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <div class="card">
+            <div class="card-header card-header-excel">
+                <h4 class="mb-0">⚙️ 正在处理Excel文件</h4>
+            </div>
+            <div class="card-body text-center">
+                <div class="mb-4">
+                    <h5>文件: {{ excel_upload.file.name|slice:"12:" }}</h5>
+                    <p class="text-muted">上传时间: {{ excel_upload.uploaded_at|date:"Y-m-d H:i:s" }}</p>
+                </div>
+
+                <div id="processingStatus">
+                    <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+                        <span class="visually-hidden">处理中...</span>
+                    </div>
+                    <h4 class="mt-3">正在处理中...</h4>
+                    <p class="text-muted">系统正在逐行读取Excel数据并生成文章，请稍候。</p>
+                </div>
+
+                <div class="progress" style="display: none;" id="progressBar">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                         role="progressbar" 
+                         style="width: 0%" 
+                         id="progressBarInner">
+                        0%
+                    </div>
+                </div>
+
+                <div id="resultMessage" class="mt-4" style="display: none;">
+                    <div class="alert" id="resultAlert"></div>
+                    <a id="resultLink" href="" class="btn btn-primary btn-lg">查看结果</a>
+                </div>
+
+                <div class="mt-4">
+                    <a href="{% url 'excel_app:index' %}" class="btn btn-secondary">返回文本产出</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">📝 处理说明</h5>
+            </div>
+            <div class="card-body">
+                <ul>
+                    <li>系统会读取Excel文件的每一行数据</li>
+                    <li>将每行已选列的全部内容发送给 DeepSeek 生成文章</li>
+                    <li>生成结果为 Word（.docx）文档，可在结果页下载</li>
+                    <li>处理完成后，您可以查看所有生成的文章</li>
+                    <li>如果某行数据处理失败，系统会记录错误信息</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block excel_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const uploadId = {{ excel_upload.id }};
+    const urlParams = new URLSearchParams(window.location.search);
+    const datasetId = urlParams.get('dataset_id') || '';
+    const processingStatus = document.getElementById('processingStatus');
+    const progressBar = document.getElementById('progressBar');
+    const progressBarInner = document.getElementById('progressBarInner');
+    const resultMessage = document.getElementById('resultMessage');
+    const resultAlert = document.getElementById('resultAlert');
+    const resultLink = document.getElementById('resultLink');
+
+    function startProcessing() {
+        fetch(`${window.__EXCEL_BASE__}/process/${uploadId}/start/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({ dataset_id: datasetId || null })
+        })
+        .then(response => response.json())
+        .then(data => {
+            processingStatus.style.display = 'none';
+            progressBar.style.display = 'none';
+            resultMessage.style.display = 'block';
+
+            if (data.status === 'success') {
+                resultAlert.className = 'alert alert-success';
+                resultAlert.innerHTML = `
+                    <strong>✅ 处理完成！</strong><br>
+                    ${data.message}<br>
+                    <small>成功: ${data.success_count} | 失败: ${data.error_count}</small>
+                `;
+                resultLink.href = data.redirect_url;
+            } else {
+                resultAlert.className = 'alert alert-danger';
+                resultAlert.innerHTML = `<strong>❌ 处理失败</strong><br>${data.message}`;
+                resultLink.style.display = 'none';
+            }
+        })
+        .catch(error => {
+            processingStatus.style.display = 'none';
+            progressBar.style.display = 'none';
+            resultMessage.style.display = 'block';
+            resultAlert.className = 'alert alert-danger';
+            resultAlert.innerHTML = `<strong>❌ 网络错误</strong><br>请检查网络连接后重试。`;
+            resultLink.style.display = 'none';
+        });
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    setTimeout(startProcessing, 1000);
+});
+</script>
+{% endblock %}

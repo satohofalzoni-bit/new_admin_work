@@ -1,0 +1,18 @@
+                {% if not user.is_superuser %}
+                <li class="sidebar-nav-badge-wrap">
+                    <a href="{% url 'staff_task_reminder' %}"{% if request.resolver_match and request.resolver_match.url_name == 'staff_task_reminder' %} class="sidebar-link-active"{% endif %}>
+                        任务提醒
+                        {% if cq_task_reminder_show_badge %}
+                        <span class="sidebar-nav-badge" aria-label="待处理客户数">{% if cq_task_reminder_badge_count > 99 %}99+{% else %}{{ cq_task_reminder_badge_count }}{% endif %}</span>
+                        {% endif %}
+                    </a>
+                </li>
+                {% endif %}
+                <li>
+                    <a href="{% url 'customer_questions_management' %}"{% if request.resolver_match and request.resolver_match.url_name == 'customer_questions_management' %} class="sidebar-link-active"{% endif %}>{% if user.is_superuser %}内容派发{% else %}内容发布{% endif %}</a>
+                </li>
+                {% if user.is_superuser %}
+                <li>
+                    <a href="{% url 'media_publish_hub' %}"{% if request.resolver_match.url_name == 'media_publish_hub' or request.resolver_match.url_name == 'media_publish_cost' or request.resolver_match.url_name == 'media_publish_list' %} class="sidebar-link-active"{% endif %}>媒体发布</a>
+                </li>
+                {% endif %}

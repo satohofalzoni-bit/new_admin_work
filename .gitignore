@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+.env
+db.sqlite3
+new_admin_work/admin_system/db.sqlite3
+
+media/
+new_admin_work/admin_system/media/
+
+*.log
+.vscode/
+.idea/

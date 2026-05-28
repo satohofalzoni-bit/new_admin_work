@@ -1,0 +1,23 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Admin系统{% endblock %}</title>
+    <link href="{% static 'vendor/bootstrap5/css/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'core/css/app.css' %}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="app-body bg-light app-has-fixed-navbar">
+{% include 'core/partials/app_navbar.html' %}
+<section class="app-single-section py-4">
+    <div class="app-single-inner px-3 px-md-4">
+        {% block content %}{% endblock %}
+    </div>
+</section>
+<script src="{% static 'vendor/bootstrap5/js/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'core/js/preserve_scroll_on_submit.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

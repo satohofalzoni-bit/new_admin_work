@@ -1,0 +1,32 @@
+{% extends "core/base_app.html" %}
+{% block title %}任务提醒 - Admin系统{% endblock %}
+{% block content %}
+<h2 class="mb-3">任务提醒</h2>
+<p class="text-muted mb-4">以下为您当前仍有待处理条目的客户（「未进行」或「修改中」的派发内容）。点击「去处理」可进入「内容发布」。</p>
+{% if cq_task_reminder_rows %}
+<div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th scope="col">客户</th>
+                <th scope="col" class="text-end" style="width: 8rem;">待处理条数</th>
+                <th scope="col" class="text-end" style="width: 9rem;">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in cq_task_reminder_rows %}
+            <tr>
+                <td>{{ row.client.name }}</td>
+                <td class="text-end">{{ row.pending_count }}</td>
+                <td class="text-end">
+                    <a class="btn btn-sm btn-primary" href="{% url 'customer_questions_management' %}?client_id={{ row.client.pk }}">去处理</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="text-muted mb-0">当前没有需要处理的派发条目。</p>
+{% endif %}
+{% endblock %}
